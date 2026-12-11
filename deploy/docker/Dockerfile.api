@@ -1,8 +1,10 @@
-FROM golang:1.24-alpine AS build
+# Match apps/api/go.mod (prometheus/pgx need ≥1.26). GOTOOLCHAIN=local avoids
+# proxy.golang.org toolchain download timeouts during build.
+FROM golang:1.26-alpine AS build
 WORKDIR /src
 RUN apk add --no-cache git ca-certificates
 COPY apps/api/ ./
-ENV GOTOOLCHAIN=auto
+ENV GOTOOLCHAIN=local
 RUN go mod download && CGO_ENABLED=0 GOOS=linux go build -o /out/api ./cmd/api
 
 FROM alpine:3.20

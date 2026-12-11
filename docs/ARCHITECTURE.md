@@ -55,7 +55,7 @@ Self-hosted platform; **kontrol düzlemi** (API + UI + DB) ile **veri düzlemi**
 | Kural | Açıklama |
 |-------|----------|
 | Ayrı container’lar | UI/API/DB ≠ Nginx traffic path |
-| Ayrı ağlar | `frontend`, `control`, `data`, `persist` (isimler örnek) |
+| Ayrı ağlar | `frontend`, `control`, `data`, `persist`; hosting SHARED için harici `proxy` (`nginx`+`api`, REQ-OPS-003) |
 | Yetki sınırları | API, nginx process’ini root shell ile yönetmez |
 | Secret ayrımı | TLS key’ler data volume; API secret’ları control secret |
 | Başarısızlık izolasyonu | API down olsa bile mevcut nginx conf trafiği sürdürür |
@@ -161,7 +161,7 @@ Upstream değişiklikleri conf regenerate + reload gerektirir.
 ## 11. Dağıtım topolojisi (Compose)
 
 Örnek servisler: `web`, `api`, `db`, `redis`, `nginx`, `crowdsec`, `bouncer` (ve gerekirse `config-agent`).  
-Host (Compose dışı): `firewall-agent` systemd binary — Linux host firewall tam yönetimi (`REQ-FW-008`, P07).
+Host (Compose dışı): `firewall-agent` systemd binary — Linux host firewall tam yönetimi (`REQ-FW-008`, P07). Apply: `inet nsp` input/output + `docker_publish` (forward priority -10) ile Docker publish portlarını `in` kurallarına bağlar; köprü/egress serbest.
 
 Volume’lar: `pgdata`, `redisdata`, `nginx_conf_state` (staging/ACME account), `modsec-rules`, `crowdsec-data`.
 

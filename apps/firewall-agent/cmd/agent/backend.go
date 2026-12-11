@@ -925,12 +925,24 @@ func renderNft(rules []rule) string {
 		b.WriteByte('\n')
 	}
 	b.WriteString("  }\n")
-	// NEVER default-drop forward — that breaks Docker bridge / compose networks.
-	b.WriteString("  chain forward {\n")
-	b.WriteString("    type filter hook forward priority 10; policy accept;\n")
+	// Early forward (priority -10): run BEFORE Docker/iptables-nft (priority 0).
+	// Published container ports are DNAT'd then forwarded — input rules never see them.
+	// Mirror direction=in here so the same allow/deny set covers host listeners AND
+	// any compose stack's 0.0.0.0 publishes. Bridge-internal + container egress stay open.
+	// Chain name contains "docker" so import skips mirrored copies (nftSkipChain).
+	b.WriteString("  chain docker_publish {\n")
+	b.WriteString("    type filter hook forward priority -10; policy accept;\n")
 	b.WriteString("    ct state established,related accept\n")
 	b.WriteString("    iifname { \"docker0\", \"docker*\", \"br-*\", \"veth*\" } accept\n")
-	b.WriteString("    oifname { \"docker0\", \"docker*\", \"br-*\", \"veth*\" } accept\n")
+	b.WriteString("    oifname != { \"docker0\", \"docker*\", \"br-*\", \"veth*\" } accept\n")
+	for _, r := range rules {
+		if r.Direction != "in" && r.Direction != "" {
+			continue
+		}
+		b.WriteString("    ")
+		b.WriteString(nftExpr(r))
+		b.WriteByte('\n')
+	}
 	for _, r := range rules {
 		if r.Direction != "forward" {
 			continue
@@ -939,6 +951,12 @@ func renderNft(rules []rule) string {
 		b.WriteString(nftExpr(r))
 		b.WriteByte('\n')
 	}
+	b.WriteString("    drop\n")
+	b.WriteString("  }\n")
+	// Late forward: NEVER policy-drop — compose bridge survival (RISK-23).
+	b.WriteString("  chain forward {\n")
+	b.WriteString("    type filter hook forward priority 10; policy accept;\n")
+	b.WriteString("    ct state established,related accept\n")
 	b.WriteString("  }\n")
 	b.WriteString("}\n")
 	return b.String()
@@ -987,23 +1005,59 @@ func quoteIdent(s string) string {
 func renderIptables(rules []rule) string {
 	var b strings.Builder
 	// WARNING: full *filter replace fights Docker. Prefer nftables backend.
-	// FORWARD stays ACCEPT so compose bridge traffic is not killed.
+	// DOCKER-USER runs before Docker's ACCEPT for published ports (same intent as
+	// nft docker_publish). Bridge egress RETURNS so isolation chains still run.
 	b.WriteString("*filter\n")
 	b.WriteString(":INPUT DROP [0:0]\n")
 	b.WriteString(":FORWARD ACCEPT [0:0]\n")
 	b.WriteString(":OUTPUT ACCEPT [0:0]\n")
+	b.WriteString(":DOCKER-USER - [0:0]\n")
 	b.WriteString("-A INPUT -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT\n")
 	b.WriteString("-A INPUT -i lo -j ACCEPT\n")
-	b.WriteString("-A FORWARD -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT\n")
-	b.WriteString("-A FORWARD -i docker0 -j ACCEPT\n")
-	b.WriteString("-A FORWARD -o docker0 -j ACCEPT\n")
+	b.WriteString("-A DOCKER-USER -m conntrack --ctstate ESTABLISHED,RELATED -j RETURN\n")
+	b.WriteString("-A DOCKER-USER -i docker0 -j RETURN\n")
+	b.WriteString("-A DOCKER-USER -i docker+ -j RETURN\n")
+	b.WriteString("-A DOCKER-USER -i br-+ -j RETURN\n")
+	b.WriteString("-A DOCKER-USER -i veth+ -j RETURN\n")
+	for _, r := range rules {
+		// Mirror inbound (+ explicit forward) onto published-port path.
+		if r.Direction == "out" {
+			continue
+		}
+		var parts []string
+		parts = append(parts, "-A", "DOCKER-USER")
+		if r.Interface != "" {
+			parts = append(parts, "-i", r.Interface)
+		}
+		proto := normAny(r.Protocol)
+		if proto != "*" {
+			parts = append(parts, "-p", proto)
+		}
+		src := normAny(r.Source)
+		if src != "*" {
+			parts = append(parts, "-s", src)
+		}
+		dst := normAny(r.Destination)
+		if dst != "*" {
+			parts = append(parts, "-d", dst)
+		}
+		dp := normAny(r.DPort)
+		if dp != "*" && (proto == "tcp" || proto == "udp") {
+			parts = append(parts, "--dport", dp)
+		}
+		parts = append(parts, "-j", strings.ToUpper(r.Action))
+		b.WriteString(strings.Join(parts, " "))
+		b.WriteByte('\n')
+	}
+	b.WriteString("-A DOCKER-USER -j DROP\n")
 	for _, r := range rules {
 		chain := "INPUT"
 		switch r.Direction {
 		case "out":
 			chain = "OUTPUT"
 		case "forward":
-			chain = "FORWARD"
+			// Published-port path is DOCKER-USER above; skip duplicate FORWARD lines.
+			continue
 		}
 		var parts []string
 		parts = append(parts, "-A", chain)

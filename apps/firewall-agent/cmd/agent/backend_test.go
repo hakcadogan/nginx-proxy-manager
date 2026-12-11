@@ -171,12 +171,9 @@ func TestRenderNftContainsAccept(t *testing.T) {
 	if s == "" || !containsAll(s, "table inet nsp", "accept", "10.0.0.0/8") {
 		t.Fatal(s)
 	}
-	// Docker compose survival: forward must not default-drop.
-	if contains(s, "hook forward") && contains(s, "policy drop") {
-		// only fail if forward chain itself is policy drop
-		if contains(s, "hook forward priority 10; policy drop") {
-			t.Fatal("forward policy drop would break Docker:", s)
-		}
+	// Docker compose survival: late forward must not default-drop.
+	if contains(s, "hook forward priority 10; policy drop") {
+		t.Fatal("forward policy drop would break Docker:", s)
 	}
 	if !contains(s, "hook forward priority 10; policy accept") {
 		t.Fatal("expected forward policy accept:", s)
@@ -184,6 +181,110 @@ func TestRenderNftContainsAccept(t *testing.T) {
 	if !contains(s, "docker0") {
 		t.Fatal("expected docker iface accept:", s)
 	}
+}
+
+func TestRenderNftDockerPublishMirrorsInbound(t *testing.T) {
+	s := renderNft([]rule{
+		{Action: "accept", Direction: "in", Protocol: "tcp", Source: "203.0.113.10/32", Destination: "*", DPort: "443"},
+		{Action: "drop", Direction: "forward", Protocol: "tcp", Source: "198.51.100.0/24", Destination: "*", DPort: "8080"},
+	})
+	if !contains(s, "chain docker_publish") {
+		t.Fatal("missing docker_publish chain:", s)
+	}
+	if !contains(s, "hook forward priority -10; policy accept") {
+		t.Fatal("expected early forward before Docker:", s)
+	}
+	// Narrowed path: egress from docker open; non-docker oif skipped; then drop published.
+	if !contains(s, `iifname { "docker0", "docker*", "br-*", "veth*" } accept`) {
+		t.Fatal("expected bridge egress accept:", s)
+	}
+	if !contains(s, `oifname != { "docker0", "docker*", "br-*", "veth*" } accept`) {
+		t.Fatal("expected non-docker forward passthrough:", s)
+	}
+	if !stringsHasSuffixDrop(s) {
+		t.Fatal("expected terminal drop on published path:", s)
+	}
+	// Inbound rule mirrored into docker_publish (appears twice: input + docker_publish).
+	if countSub(s, "203.0.113.10/32") < 2 {
+		t.Fatal("inbound rule should mirror onto docker_publish:", s)
+	}
+	if !contains(s, "198.51.100.0/24") {
+		t.Fatal("explicit forward rule missing:", s)
+	}
+}
+
+func TestRenderIptablesDockerUser(t *testing.T) {
+	s := renderIptables([]rule{{
+		Action: "accept", Direction: "in", Protocol: "tcp",
+		Source: "10.0.0.0/8", Destination: "*", DPort: "443",
+	}})
+	if !containsAll(s, ":DOCKER-USER", "-A DOCKER-USER -i docker0 -j RETURN", "-A DOCKER-USER -j DROP") {
+		t.Fatal(s)
+	}
+	if !contains(s, "-A DOCKER-USER -p tcp -s 10.0.0.0/8 --dport 443 -j ACCEPT") {
+		t.Fatal("mirrored inbound missing:", s)
+	}
+	if !contains(s, "-A INPUT -p tcp -s 10.0.0.0/8 --dport 443 -j ACCEPT") {
+		t.Fatal("input rule missing:", s)
+	}
+}
+
+func TestParseNftSkipsDockerPublishChain(t *testing.T) {
+	raw := `
+table inet nsp {
+	chain input {
+		type filter hook input priority 10; policy drop;
+		ip saddr 37.9.203.228/32 meta l4proto tcp tcp dport 22 accept
+	}
+	chain docker_publish {
+		type filter hook forward priority -10; policy accept;
+		ip saddr 37.9.203.228/32 meta l4proto tcp tcp dport 22 accept
+		drop
+	}
+}
+`
+	rules := parseNftList(raw)
+	if len(rules) != 1 {
+		t.Fatalf("docker_publish must not import mirrored rules, got %#v", rules)
+	}
+	if rules[0].DPort != "22" {
+		t.Fatalf("%+v", rules[0])
+	}
+}
+
+func stringsHasSuffixDrop(s string) bool {
+	// Terminal drop must appear inside docker_publish (after mirrored rules).
+	idx := indexOf(s, "chain docker_publish")
+	if idx < 0 {
+		return false
+	}
+	block := s[idx:]
+	end := indexOf(block, "chain forward")
+	if end > 0 {
+		block = block[:end]
+	}
+	return contains(block, "\n    drop\n") || contains(block, "\n\tdrop\n")
+}
+
+func countSub(s, sub string) int {
+	n, i := 0, 0
+	for {
+		j := indexOf(s[i:], sub)
+		if j < 0 {
+			return n
+		}
+		n++
+		i += j + len(sub)
+	}
+}
+
+func indexOf(s, sub string) int {
+	for i := 0; i+len(sub) <= len(s); i++ {
+		if s[i:i+len(sub)] == sub {
+			return i
+		}
+	}
+	return -1
 }
 
 func containsAll(s string, parts ...string) bool {

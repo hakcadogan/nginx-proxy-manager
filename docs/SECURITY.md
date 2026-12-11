@@ -56,6 +56,7 @@
 - Config agent ayrı binary: conf yazma, `nginx -t`, reload; **Docker socket yok** (P01 kilidi).
 - Firewall agent host binary: status/list/validate/apply/rollback/stop/start/restart/reload allowlist; **Docker socket yok**; token zorunlu (P07).
 - Firewall apply: last-good snapshot + rollback; yönetim CIDR/SSH kilidi koruması (`REQ-FW-007`).
+- Docker publish: `0.0.0.0` portlar DNAT→forward ile `input`’u bypass eder; agent `docker_publish` (forward priority -10) ile `in` kurallarını hosttaki tüm publish’lere uygular; köprü içi/egress drop edilmez.
 - Agent network: yalnızca control bridge; internet yok (mümkünse).
 - Redis P01’de session için zorunlu.
 
@@ -81,6 +82,7 @@
 - PostgreSQL / Redis portları host’a zorunlu değilse publish edilmez.
 - Nginx yalnızca 80/443 (ve gerekirse management değil).
 - API yalnızca internal + reverse proxy üzerinden expose (UI aynı origin veya sıkı CORS).
+- Hosting SHARED: harici `proxy` ağına yalnız `nginx` + `api` bağlanır; DB/Redis/`persist` eklenmez (`docs/runbooks/HOSTING_PROXY.md`).
 - Compose secret / env file; `.env` gitignore.
 - Image’lar pin’li digest veya immutable tag politikası (P06).
 

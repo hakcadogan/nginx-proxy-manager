@@ -1,0 +1,104 @@
+package handlers
+
+import (
+	"context"
+	"os"
+	"strings"
+
+	"github.com/nginx-proxy-waf/api/internal/models"
+)
+
+const (
+	settingFWDefaultsSeeded = "fw_platform_defaults_seeded"
+	fwDefaultsSeedVersion   = "v2" // v2: + nsp-firewall-agent 8092
+)
+
+// platformFWDefaultRules — NSP compose kenar portları (REQ-OPS-010 / REQ-FW-005).
+// docker_publish / input drop sonrası bu accept’ler olmadan kenar ve agent erişimi kapanır.
+// 8092: API→host.docker.internal için input accept gerekir; internete publish etmeyin.
+func platformFWDefaultRules(panelPort string) []models.FWRule {
+	panelPort = strings.TrimSpace(panelPort)
+	if panelPort == "" || panelPort == "80" || panelPort == "443" {
+		panelPort = "18080"
+	}
+	return []models.FWRule{
+		{
+			Name: "nsp-http", Enabled: true, Priority: 10,
+			Action: "accept", Direction: "in", Protocol: "tcp",
+			SourceKind: "any", DestKind: "any", PortKind: "port", PortValue: "80",
+			Comment: "NSP default: HTTP (nginx)",
+		},
+		{
+			Name: "nsp-https", Enabled: true, Priority: 20,
+			Action: "accept", Direction: "in", Protocol: "tcp",
+			SourceKind: "any", DestKind: "any", PortKind: "port", PortValue: "443",
+			Comment: "NSP default: HTTPS (nginx)",
+		},
+		{
+			Name: "nsp-panel", Enabled: true, Priority: 30,
+			Action: "accept", Direction: "in", Protocol: "tcp",
+			SourceKind: "any", DestKind: "any", PortKind: "port", PortValue: panelPort,
+			Comment: "NSP default: panel (web " + panelPort + ")",
+		},
+		{
+			Name: "nsp-api", Enabled: true, Priority: 40,
+			Action: "accept", Direction: "in", Protocol: "tcp",
+			SourceKind: "any", DestKind: "any", PortKind: "port", PortValue: "8081",
+			Comment: "NSP default: API (only if host-published)",
+		},
+		{
+			Name: "nsp-firewall-agent", Enabled: true, Priority: 50,
+			Action: "accept", Direction: "in", Protocol: "tcp",
+			SourceKind: "any", DestKind: "any", PortKind: "port", PortValue: "8092",
+			Comment: "NSP default: firewall-agent (API via host-gateway; do not publish)",
+		},
+	}
+}
+
+func panelPortFromEnv() string {
+	if v := strings.TrimSpace(os.Getenv("WEB_PORT")); v != "" {
+		return v
+	}
+	return "18080"
+}
+
+// planPlatformFWDefaults returns defaults whose names are not already in the list.
+func planPlatformFWDefaults(existing []models.FWRule, panelPort string) []models.FWRule {
+	have := make(map[string]struct{}, len(existing))
+	for _, r := range existing {
+		n := strings.TrimSpace(r.Name)
+		if n != "" {
+			have[n] = struct{}{}
+		}
+	}
+	var add []models.FWRule
+	for _, d := range platformFWDefaultRules(panelPort) {
+		if _, ok := have[d.Name]; ok {
+			continue
+		}
+		add = append(add, d)
+	}
+	return add
+}
+
+func (h *FirewallHandler) ensurePlatformDefaults(ctx context.Context) int {
+	if h == nil || h.Store == nil {
+		return 0
+	}
+	v, _ := h.Store.GetSetting(ctx, settingFWDefaultsSeeded)
+	if v == fwDefaultsSeedVersion {
+		return 0
+	}
+	existing, err := h.Store.ListFWRules(ctx)
+	if err != nil {
+		return 0
+	}
+	add := planPlatformFWDefaults(existing, panelPortFromEnv())
+	for _, r := range add {
+		if _, err := h.Store.CreateFWRule(ctx, r); err != nil {
+			return 0
+		}
+	}
+	_ = h.Store.SetSetting(ctx, settingFWDefaultsSeeded, fwDefaultsSeedVersion)
+	return len(add)
+}

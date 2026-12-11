@@ -9,6 +9,7 @@
 7. `curl -H 'Host: your.domain' http://localhost:8088/` ile proxy’yi doğrulayın.
 8. (Opsiyonel, P07) Host firewall: `sudo ./deploy/firewall-agent/install.sh` sonra `cd deploy && docker compose up -d api` — ayrıntı: [FIREWALL_AGENT.md](./FIREWALL_AGENT.md).
 9. (Opsiyonel, IDS) Host SSH log: `HOST_LOG_DIR=/var/log` — [CROWDSEC_HOST_LOGS.md](./CROWDSEC_HOST_LOGS.md).
+10. (Hosting SHARED) NSP = Proxy Manager: harici Docker ağı `proxy` gerekir — [HOSTING_PROXY.md](./HOSTING_PROXY.md).
 
 ## Güvenlik notları
 

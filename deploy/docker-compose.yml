@@ -7,6 +7,11 @@ networks:
   control:
   data:
   persist:
+  # Hosting SHARED: siteler `<site>-web:8080` — NSP Proxy Manager bu ağda (REQ-OPS-003).
+  # Yoksa: docker network create "${HOSTING_PROXY_NETWORK:-proxy}"
+  proxy:
+    name: ${HOSTING_PROXY_NETWORK:-proxy}
+    external: true
 
 volumes:
   pgdata:
@@ -94,6 +99,8 @@ services:
       # Host firewall-agent (REQ-FW-008); empty = panel shows not configured
       FIREWALL_AGENT_URL: ${FIREWALL_AGENT_URL:-}
       FIREWALL_AGENT_TOKEN: ${FIREWALL_AGENT_TOKEN:-}
+      # Panel publish port — FW default rule nsp-panel (REQ-FW-005 seed)
+      WEB_PORT: ${WEB_PORT:-18080}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:
@@ -105,7 +112,8 @@ services:
       - ../data/certs:/data/certs
       # Compat: existing DB/conf paths under /var/lib/nsp/certs
       - ../data/certs:/var/lib/nsp/certs
-    networks: [control, frontend]
+    # proxy: upstream probe / DNS for hosting `<site>-web`
+    networks: [control, frontend, proxy]
     depends_on:
       db:
         condition: service_healthy
@@ -202,7 +210,8 @@ services:
       - ../data/nginx:/data/nginx
       - ../data/certs:/data/certs
       - ../data/certs:/var/lib/nsp/certs
-    networks: [data, control]
+    # proxy: hosting site containers (SHARED) reachable as `<site>-web:8080`
+    networks: [data, control, proxy]
     healthcheck:
       # Host must not be a numeric IP — CRS 920350 would 403 and mark the container unhealthy.
       test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8090/health && curl -fsS -H 'Host: health.nsp' http://127.0.0.1/healthz"]

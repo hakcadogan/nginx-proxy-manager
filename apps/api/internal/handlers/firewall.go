@@ -20,10 +20,12 @@ type FirewallHandler struct {
 }
 
 func (h *FirewallHandler) Status(w http.ResponseWriter, r *http.Request) {
+	seeded := h.ensurePlatformDefaults(r.Context())
 	if h.Agent == nil {
 		WriteJSON(w, http.StatusOK, map[string]any{
 			"configured": false, "active": false, "backend": "none",
 			"detail": "FIREWALL_AGENT_URL/TOKEN not set",
+			"defaults_seeded": seeded,
 		})
 		return
 	}
@@ -31,6 +33,7 @@ func (h *FirewallHandler) Status(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		WriteJSON(w, http.StatusOK, map[string]any{
 			"configured": true, "reachable": false, "active": false, "backend": "unknown", "detail": err.Error(),
+			"defaults_seeded": seeded,
 		})
 		return
 	}
@@ -38,6 +41,7 @@ func (h *FirewallHandler) Status(w http.ResponseWriter, r *http.Request) {
 		"configured": true, "reachable": true,
 		"ok": st.OK, "active": st.Active, "nsp_active": st.NspActive,
 		"backend": st.Backend, "detail": st.Detail,
+		"defaults_seeded": seeded,
 	})
 }
 
@@ -398,6 +402,7 @@ func (h *FirewallHandler) DeletePortGroup(w http.ResponseWriter, r *http.Request
 }
 
 func (h *FirewallHandler) ListRules(w http.ResponseWriter, r *http.Request) {
+	_ = h.ensurePlatformDefaults(r.Context())
 	items, err := h.Store.ListFWRules(r.Context())
 	if err != nil {
 		WriteError(w, http.StatusInternalServerError, "internal", "list failed")

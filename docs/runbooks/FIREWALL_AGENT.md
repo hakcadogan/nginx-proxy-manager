@@ -20,6 +20,8 @@ Script:
 
 Panel → **Firewall** yeşil/configured görünmeli.
 
+İlk status/rules çağrısında API, yoksa şu varsayılan **accept/in/tcp** kurallarını listeye ekler: `nsp-http` (80), `nsp-https` (443), `nsp-panel` (`WEB_PORT`, varsayılan 18080), `nsp-api` (8081, yalnızca host’ta publish edilmişse anlamlı), `nsp-firewall-agent` (8092, API→host-gateway; internete publish etmeyin). Seed sürümle bir kez tamamlanır (`fw_platform_defaults_seeded=v2`); eksik `nsp-*` adları tamamlanır. Host’a yazmak için **Uygula** gerekir.
+
 Hazır binary ile (Go gerekmez):
 
 ```bash
@@ -64,9 +66,11 @@ Compose `api` servisi `host.docker.internal:host-gateway` ile host’a erişir.
 
 ## Uyarılar
 
-- Apply yalnızca `inet nsp` tablosunu yönetir (Docker kurallarını flush etmez). **Forward zinciri policy accept** + docker/br/veth accept — compose ağı korunur.
-- Agent varsayılanı `0.0.0.0:8092` (container erişimi için); **8092’yi internete publish etmeyin**.
-- Eski agent sürümü forward `policy drop` ile Docker’ı kırabilirdi; güncelleyin: `sudo ./deploy/firewall-agent/install.sh`.
+- Apply yalnızca `inet nsp` tablosunu yönetir (Docker kurallarını flush etmez).
+- **Docker yayınlanan portlar:** `0.0.0.0:port` DNAT sonrası `forward` yolundan gider; host `input` kuralları onları görmez. Agent `docker_publish` zincirini (`forward` hook **priority -10**, Docker’dan önce) yazar: köprü içi + konteyner çıkışı serbest; dışarıdan köprüye giden yeni bağlantılara **aynı `in` kuralları** uygulanır, eşleşmezse `drop`. Hosttaki diğer compose yığınlarının publish portları da bu politikaya girer. Panelde `80`/`443` (ve ihtiyaç duyulan diğer publish portlar) için `in` accept gerekir.
+- Geç `forward` zinciri **policy accept** kalır (compose bridge kırılmasın).
+- Agent varsayılanı `0.0.0.0:8092` (container erişimi için); **8092’yi internete publish etmeyin** (host listener → `input`).
+- Eski agent sürümü forward `policy drop` ile Docker’ı kırabilirdi veya publish portları hiç filtrelemezdi; güncelleyin: `sudo ./deploy/firewall-agent/install.sh` sonra panelden **Uygula**.
 - Acil toparlama (API unhealthy / DB timeout): `sudo nft delete table inet nsp` veya güncel agent ile Rollback.
 - Production’da yönetim CIDR + SSH guard doldurun. Birden fazla IP: `37.9.203.228/32, 203.0.113.10/32`. Her CIDR için panelde SSH kabul kuralı gerekir. **Ayarları kaydet** veya Doğrula/Uygula ile DB’ye yazılır; sayfa yenilenince korunur.
 - `systemctl status ufw` ≠ firewall açık. Karar `ufw status` ile: **active** ise backend `ufw` + user.rules import; **inactive** ise nftables/iptables. `*/*` satırları elenir. Uygula/Durdur `inet nsp` yazar. Agent: `sudo ./deploy/firewall-agent/install.sh` + API/web rebuild.

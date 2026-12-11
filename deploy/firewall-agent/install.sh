@@ -168,7 +168,10 @@ Ardından:
   cd ${REPO_ROOT}/deploy && docker compose up -d api
 
 Panel → Firewall durumunda agent görünmeli.
-Uyarı: ${LISTEN_ADDR} dinleniyor; 8092’yi internete açmayın (yalnız host/Docker bridge).
+İlk Firewall sayfası / status çağrısında API varsayılan kuralları ekler (henüz yoksa):
+  nsp-http 80, nsp-https 443, nsp-panel \${WEB_PORT:-18080}, nsp-api 8081, nsp-firewall-agent 8092
+Host’a yazmak için panelden Uygula gerekir.
+Uyarı: ${LISTEN_ADDR} dinleniyor; 8092’yi internete publish etmeyin (yalnız host/Docker bridge).
 EOF
 }
 

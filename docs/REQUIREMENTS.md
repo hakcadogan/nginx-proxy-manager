@@ -304,7 +304,7 @@ Bu belge proje kapsamının **tek kaynağıdır**. Her gereksinimin benzersiz ID
 |----|----------|-------|-------|------------|-------|---------------|-----------------|
 | REQ-OPS-001 | Docker Compose stack | P01 | ops | — | VERIFIED | `compose up` healthy | Smoke |
 | REQ-OPS-002 | Kalıcı volume’lar (data, conf, certs, logs) | P01 | ops | REQ-OPS-001 | VERIFIED | Host bind: `data/logs`, `data/nginx`, `data/certs` | Persistence smoke |
-| REQ-OPS-003 | Ağ izolasyonu (frontend/backend/data) | P01 | ops | REQ-OPS-001 | VERIFIED | DB dışarı kapalı | Network policy test |
+| REQ-OPS-003 | Ağ izolasyonu (frontend/backend/data) | P01 | ops | REQ-OPS-001 | VERIFIED | DB dışarı kapalı; opsiyonel harici `proxy` yalnız nginx+api (hosting SHARED) | Network policy test + HOSTING_PROXY runbook |
 | REQ-OPS-004 | Container healthcheck’ler | P01 | ops | REQ-OPS-001 | VERIFIED | Unhealthy tespit | compose ps |
 | REQ-OPS-005 | Secret yönetimi (env/file, not git) | P01 | ops | REQ-OPS-001 | VERIFIED | `.env.example` only | Secret scan CI |
 | REQ-OPS-006 | Data plane / control plane ayrımı | P01 | ops | REQ-OPS-003 | VERIFIED | Ayrı servisler | Arch test |
@@ -323,13 +323,13 @@ Bu belge proje kapsamının **tek kaynağıdır**. Her gereksinimin benzersiz ID
 | REQ-FW-002 | Mevcut host kurallarını içe aktarma / listeleme (tam yönetim) | P07 | fw | REQ-FW-001, REQ-DATA-008 | IMPLEMENTED | UFW user kuralları veya nft filtre; Docker/nat yok; elle eklenen durur | `TestParseUFWUserRules` + `TestParseNftSkipsDocker` + import plan |
 | REQ-FW-003 | IP / IP grubu CRUD | P07 | fw | REQ-DATA-008 | IMPLEMENTED | CIDR/IP listesi validate; kuralda referans | API + unit |
 | REQ-FW-004 | Port / port grubu CRUD | P07 | fw | REQ-DATA-008 | IMPLEMENTED | tcp/udp + port/aralık; kuralda referans | API + unit |
-| REQ-FW-005 | Firewall kural CRUD (allow/deny, yön, kaynak/hedef, port) | P07 | fw | REQ-FW-003, REQ-FW-004 | IMPLEMENTED | Grup veya inline; öncelik; enabled | API + unit |
+| REQ-FW-005 | Firewall kural CRUD (allow/deny, yön, kaynak/hedef, port) | P07 | fw | REQ-FW-003, REQ-FW-004 | IMPLEMENTED | Grup veya inline; öncelik; enabled; kurulum sonrası platform default seed (80/443/panel/api/8092) | API + unit (`TestPlanPlatformFWDefaults*`) |
 | REQ-FW-006 | Validate → apply → otomatik rollback (last-good snapshot) | P07 | fw | REQ-FW-002, REQ-FW-008 | IMPLEMENTED | Başarısız apply host’u eski kurallara döner | Failure injection |
 | REQ-FW-007 | Yönetim kilidi koruması (SSH / admin CIDR) | P07 | fw | REQ-FW-005 | IMPLEMENTED | Çoklu CIDR; ayar DB’de kalıcı; apply her CIDR için SSH accept ister | `TestNormalizeFWSettingsMultipleCIDRs` + agent guard |
 | REQ-FW-008 | Host binary firewall-agent (allowlist IPC; Docker socket yok) | P07 | fw | REQ-OPS-010, REQ-CFG-010 | IMPLEMENTED | Token’lı status/list/validate/apply/rollback; serbest shell yok | Security review |
 | REQ-FW-009 | NSP firewall yaşam döngüsü (stop/start/restart/reload) | P07 | fw | REQ-FW-006, REQ-FW-008 | IMPLEMENTED | Stop NSP tablosunu kaldırır; start/reload desired apply; restart=stop+start; Admin | Agent unit + API |
 
-**Teknik not (FW):** Yalnızca **Linux host**. Panel/API container’dan doğrudan `nft`/`iptables` çağrılmaz. Desired state DB’de; **tam yönetim** = import sonrası NSP desired state kaynak, apply backend’e yazar. Nginx access list / IDS deny ile karıştırılmaz. Yazma: **Admin**.
+**Teknik not (FW):** Yalnızca **Linux host**. Panel/API container’dan doğrudan `nft`/`iptables` çağrılmaz. Desired state DB’de; **tam yönetim** = import sonrası NSP desired state kaynak, apply backend’e yazar. Nginx access list / IDS deny ile karıştırılmaz. Yazma: **Admin**. Docker `0.0.0.0` publish trafiği `input`’a düşmez; apply `inet nsp` içinde `docker_publish` (`forward` priority -10) ile `in` kurallarını yayınlanan portlara da uygular (köprü içi / egress serbest).
 
 ---
 

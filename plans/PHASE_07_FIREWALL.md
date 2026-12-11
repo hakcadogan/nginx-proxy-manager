@@ -43,7 +43,7 @@ UI (/firewall) ──► API (/api/v1/firewall/*) ──► firewall-agent (host
 | 7.2 | firewall-agent binary + systemd unit + token + `install.sh` | FW-008, OPS-010 | IMPLEMENTED (`set -u` ilk kurulum: token) |
 | 7.3 | Backend detect + list/import | FW-001, FW-002 | IMPLEMENTED (aktif UFW önce; UFW/nft import; Docker/nat yok) |
 | 7.4 | IP / port grup API | FW-003, FW-004, API-016 | IMPLEMENTED |
-| 7.5 | Kural CRUD API | FW-005, API-016 | IMPLEMENTED |
+| 7.5 | Kural CRUD API + platform default seed (80/443/panel/api) | FW-005, API-016 | IMPLEMENTED |
 | 7.6 | Validate / apply / rollback + audit | FW-006, FW-007 | IMPLEMENTED (çoklu CIDR ayarı kalıcı) |
 | 7.6b | Stop / start / restart / reload (NSP lifecycle) | FW-009 | IMPLEMENTED |
 | 7.7 | RBAC Admin yazma | AUTH-010 | IMPLEMENTED |
@@ -73,6 +73,7 @@ REQ-API-016, REQ-UI-014, REQ-DATA-008, REQ-AUTH-010, REQ-OPS-010, REQ-QA-011
 | SSH kilidi | FW-007 management allow; apply guard |
 | Backend çeşitliliği | Adapter arayüzü; ilk hedef nftables + firewalld |
 | Drift (elle host değişimi) | Status’ta drift uyarısı; re-import |
+| Docker publish `input` bypass | `docker_publish` early forward (-10); `in` mirror; köprü/egress accept |
 
 ## 8. Bilinçli dışı
 
