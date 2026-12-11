@@ -33,7 +33,7 @@ UI (/firewall) ──► API (/api/v1/firewall/*) ──► firewall-agent (host
 - `fw_port_groups` — ad, protokol (tcp/udp/both), ports[] (tek/aralık)
 - `fw_rules` — action, direction, source (group|cidr), dest, port (group|spec), interface?, priority, enabled
 - `fw_snapshots` — apply öncesi host dump (last-good)
-- `fw_settings` — agent URL/token ref, management CIDR/SSH port koruması
+- `fw_settings` — management CIDR/SSH port `platform_settings` (`fw_management_cidrs`, `fw_management_ssh_port`); agent URL/token Compose env
 
 ## 4. Görev kırılımı
 
@@ -44,7 +44,7 @@ UI (/firewall) ──► API (/api/v1/firewall/*) ──► firewall-agent (host
 | 7.3 | Backend detect + list/import | FW-001, FW-002 | IMPLEMENTED (import: Docker/nat yok, elle eklenen kural durur) |
 | 7.4 | IP / port grup API | FW-003, FW-004, API-016 | IMPLEMENTED |
 | 7.5 | Kural CRUD API | FW-005, API-016 | IMPLEMENTED |
-| 7.6 | Validate / apply / rollback + audit | FW-006, FW-007 | IMPLEMENTED |
+| 7.6 | Validate / apply / rollback + audit | FW-006, FW-007 | IMPLEMENTED (çoklu CIDR ayarı kalıcı) |
 | 7.6b | Stop / start / restart / reload (NSP lifecycle) | FW-009 | IMPLEMENTED |
 | 7.7 | RBAC Admin yazma | AUTH-010 | IMPLEMENTED |
 | 7.8 | Panel UI (durum, gruplar, kurallar, apply) | UI-014 | IMPLEMENTED |

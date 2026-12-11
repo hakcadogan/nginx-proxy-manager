@@ -577,6 +577,10 @@ const resources = {
       fwActive: "aktif",
       fwInactive: "pasif / yok",
       fwMgmtCIDRs: "Yönetim CIDR’ları (SSH kilidi koruması)",
+      fwMgmtCIDRsHint:
+        "Birden fazla adres: virgül veya boşlukla ayırın. Her CIDR için SSH kabul kuralı gerekir. Kaydet ile kalıcı olur; sayfa yenilenince korunur.",
+      fwSaveSettings: "Ayarları kaydet",
+      fwSettingsSaved: "Yönetim CIDR / SSH port kaydedildi",
       fwSSHPort: "SSH port",
       fwImport: "Host’tan içe aktar",
       fwApplyHint: "Validate/Apply host agent üzerinden çalışır. Docker ortamında nftables apply dikkatli kullanın.",
@@ -1237,6 +1241,10 @@ const resources = {
       fwActive: "active",
       fwInactive: "inactive / none",
       fwMgmtCIDRs: "Management CIDRs (SSH lockout guard)",
+      fwMgmtCIDRsHint:
+        "Multiple addresses: separate with commas or spaces. Each CIDR needs an SSH accept rule. Save persists them across reloads.",
+      fwSaveSettings: "Save settings",
+      fwSettingsSaved: "Management CIDR / SSH port saved",
       fwSSHPort: "SSH port",
       fwImport: "Import from host",
       fwApplyHint: "Validate/Apply runs via host agent. Be careful with nftables apply on Docker hosts.",

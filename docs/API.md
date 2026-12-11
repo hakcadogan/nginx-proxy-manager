@@ -157,6 +157,7 @@ Host gövdesi (REQ-PROXY-013): `hsts_max_age` (0\|1–12 ay saniye değerleri), 
 | Method | Path | Aşama | REQ |
 |--------|------|-------|-----|
 | GET | `/firewall/status` | P07 | REQ-FW-001 |
+| GET/PUT | `/firewall/settings` | P07 | REQ-FW-007 | `management_cidrs[]`, `management_ssh_port` (kalıcı) |
 | POST | `/firewall/import` | P07 | REQ-FW-002 |
 | GET/POST | `/firewall/ip-groups` | P07 | REQ-FW-003 |
 | PATCH/DELETE | `/firewall/ip-groups/{id}` | P07 | REQ-FW-003 |

@@ -258,7 +258,7 @@ Bu belge proje kapsamının **tek kaynağıdır**. Her gereksinimin benzersiz ID
 | REQ-DATA-005 | Config sürüm kayıtları DB’de | P01 | data | REQ-CFG-004 | VERIFIED | Her apply versiyonlanır | Integration |
 | REQ-DATA-006 | Soft-delete / retention politikası | P06 | data | REQ-DATA-001 | VERIFIED | Retention job | Unit |
 | REQ-DATA-007 | DB yedekleme uyumu | P06 | data | REQ-OBS-004 | VERIFIED | pg_dump restore | Backup E2E |
-| REQ-DATA-008 | Firewall şeması (ip/port grupları, kurallar, snapshot) | P07 | data | REQ-DATA-001 | IMPLEMENTED | Migration + last-good snapshot | migrate test |
+| REQ-DATA-008 | Firewall şeması (ip/port grupları, kurallar, snapshot) | P07 | data | REQ-DATA-001 | IMPLEMENTED | Migration + last-good snapshot; yönetim CIDR ayarı `platform_settings` | migrate + settings API |
 
 ---
 
@@ -325,7 +325,7 @@ Bu belge proje kapsamının **tek kaynağıdır**. Her gereksinimin benzersiz ID
 | REQ-FW-004 | Port / port grubu CRUD | P07 | fw | REQ-DATA-008 | IMPLEMENTED | tcp/udp + port/aralık; kuralda referans | API + unit |
 | REQ-FW-005 | Firewall kural CRUD (allow/deny, yön, kaynak/hedef, port) | P07 | fw | REQ-FW-003, REQ-FW-004 | IMPLEMENTED | Grup veya inline; öncelik; enabled | API + unit |
 | REQ-FW-006 | Validate → apply → otomatik rollback (last-good snapshot) | P07 | fw | REQ-FW-002, REQ-FW-008 | IMPLEMENTED | Başarısız apply host’u eski kurallara döner | Failure injection |
-| REQ-FW-007 | Yönetim kilidi koruması (SSH / admin CIDR) | P07 | fw | REQ-FW-005 | IMPLEMENTED | Apply, yönetim erişimini düşürecek kural setini reddeder veya uyarır | Negative test |
+| REQ-FW-007 | Yönetim kilidi koruması (SSH / admin CIDR) | P07 | fw | REQ-FW-005 | IMPLEMENTED | Çoklu CIDR; ayar DB’de kalıcı; apply her CIDR için SSH accept ister | `TestNormalizeFWSettingsMultipleCIDRs` + agent guard |
 | REQ-FW-008 | Host binary firewall-agent (allowlist IPC; Docker socket yok) | P07 | fw | REQ-OPS-010, REQ-CFG-010 | IMPLEMENTED | Token’lı status/list/validate/apply/rollback; serbest shell yok | Security review |
 | REQ-FW-009 | NSP firewall yaşam döngüsü (stop/start/restart/reload) | P07 | fw | REQ-FW-006, REQ-FW-008 | IMPLEMENTED | Stop NSP tablosunu kaldırır; start/reload desired apply; restart=stop+start; Admin | Agent unit + API |
 

@@ -63,7 +63,7 @@ export default function FirewallPage() {
   const [portGroups, setPortGroups] = useState<PortGroup[]>([]);
   const [error, setError] = useState("");
   const [ok, setOk] = useState("");
-  const [mgmtCIDRs, setMgmtCIDRs] = useState("127.0.0.1/32");
+  const [mgmtCIDRs, setMgmtCIDRs] = useState("");
   const [sshPort, setSshPort] = useState("22");
   const [ruleForm, setRuleForm] = useState(emptyRule());
   const [ipName, setIPName] = useState("");
@@ -72,17 +72,49 @@ export default function FirewallPage() {
   const [portProto, setPortProto] = useState("tcp");
   const [portMembers, setPortMembers] = useState("");
 
+  function parseMgmtList(raw: string): string[] {
+    return raw
+      .split(/[,;\s]+/)
+      .map((x) => x.trim())
+      .filter(Boolean);
+  }
+
   async function refresh() {
-    const [st, r, ig, pg] = await Promise.all([
+    const [st, r, ig, pg, settings] = await Promise.all([
       api<Status>("/api/v1/firewall/status"),
       api<{ items: FWRule[] }>("/api/v1/firewall/rules"),
       api<{ items: IPGroup[] }>("/api/v1/firewall/ip-groups"),
       api<{ items: PortGroup[] }>("/api/v1/firewall/port-groups"),
+      api<{ management_cidrs?: string[]; management_ssh_port?: string }>("/api/v1/firewall/settings"),
     ]);
     setStatus(st);
     setRules(r.items || []);
     setIPGroups(ig.items || []);
     setPortGroups(pg.items || []);
+    setMgmtCIDRs((settings.management_cidrs || []).join(", "));
+    setSshPort(settings.management_ssh_port || "22");
+  }
+
+  async function saveSettings() {
+    setError("");
+    setOk("");
+    try {
+      const saved = await api<{ management_cidrs: string[]; management_ssh_port: string }>(
+        "/api/v1/firewall/settings",
+        {
+          method: "PUT",
+          body: JSON.stringify({
+            management_cidrs: parseMgmtList(mgmtCIDRs),
+            management_ssh_port: sshPort || "22",
+          }),
+        },
+      );
+      setMgmtCIDRs((saved.management_cidrs || []).join(", "));
+      setSshPort(saved.management_ssh_port || "22");
+      setOk(t("fwSettingsSaved"));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "error");
+    }
   }
 
   useEffect(() => {
@@ -110,10 +142,7 @@ export default function FirewallPage() {
     try {
       const path = validateOnly ? "/api/v1/firewall/validate" : "/api/v1/firewall/apply";
       const body = {
-        management_cidrs: mgmtCIDRs
-          .split(/[,;\s]+/)
-          .map((x) => x.trim())
-          .filter(Boolean),
+        management_cidrs: parseMgmtList(mgmtCIDRs),
         management_ssh_port: sshPort || "22",
       };
       const res = await api<Record<string, unknown>>(path, {
@@ -141,10 +170,7 @@ export default function FirewallPage() {
 
   function mgmtBody() {
     return JSON.stringify({
-      management_cidrs: mgmtCIDRs
-        .split(/[,;\s]+/)
-        .map((x) => x.trim())
-        .filter(Boolean),
+      management_cidrs: parseMgmtList(mgmtCIDRs),
       management_ssh_port: sshPort || "22",
     });
   }
@@ -303,12 +329,21 @@ export default function FirewallPage() {
         <div className="row" style={{ flexWrap: "wrap", gap: "0.65rem", alignItems: "flex-end" }}>
           <div style={{ flex: 1, minWidth: "12rem" }}>
             <label htmlFor="mgmt">{t("fwMgmtCIDRs")}</label>
-            <input id="mgmt" value={mgmtCIDRs} onChange={(e) => setMgmtCIDRs(e.target.value)} />
+            <input
+              id="mgmt"
+              value={mgmtCIDRs}
+              onChange={(e) => setMgmtCIDRs(e.target.value)}
+              placeholder="37.9.203.228/32, 203.0.113.10/32"
+            />
+            <p className="field-hint">{t("fwMgmtCIDRsHint")}</p>
           </div>
           <div>
             <label htmlFor="ssh">{t("fwSSHPort")}</label>
             <input id="ssh" value={sshPort} onChange={(e) => setSshPort(e.target.value)} style={{ width: "5rem" }} />
           </div>
+          <button type="button" className="secondary" onClick={() => void saveSettings()}>
+            {t("fwSaveSettings")}
+          </button>
           <button type="button" className="secondary" onClick={() => void importLive()}>
             {t("fwImport")}
           </button>

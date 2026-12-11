@@ -125,6 +125,8 @@ func New(cfg config.Config, store *db.Store, sessions *auth.SessionStore, log *s
 
 	// Host firewall (REQ-FW-*, REQ-API-016) — write Admin only
 	mux.Handle("GET /api/v1/firewall/status", protect(auth.PermFirewallRead, fwH.Status))
+	mux.Handle("GET /api/v1/firewall/settings", protect(auth.PermFirewallRead, fwH.GetSettings))
+	mux.Handle("PUT /api/v1/firewall/settings", protect(auth.PermFirewallWrite, fwH.PutSettings))
 	mux.Handle("GET /api/v1/firewall/live", protect(auth.PermFirewallRead, fwH.LiveRules))
 	mux.Handle("POST /api/v1/firewall/import", protect(auth.PermFirewallWrite, fwH.ImportLive))
 	mux.Handle("GET /api/v1/firewall/ip-groups", protect(auth.PermFirewallRead, fwH.ListIPGroups))

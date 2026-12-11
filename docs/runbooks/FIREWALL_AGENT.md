@@ -68,5 +68,5 @@ Compose `api` servisi `host.docker.internal:host-gateway` ile host’a erişir.
 - Agent varsayılanı `0.0.0.0:8092` (container erişimi için); **8092’yi internete publish etmeyin**.
 - Eski agent sürümü forward `policy drop` ile Docker’ı kırabilirdi; güncelleyin: `sudo ./deploy/firewall-agent/install.sh`.
 - Acil toparlama (API unhealthy / DB timeout): `sudo nft delete table inet nsp` veya güncel agent ile Rollback.
-- Production’da yönetim CIDR + SSH guard doldurun.
+- Production’da yönetim CIDR + SSH guard doldurun. Birden fazla IP: `37.9.203.228/32, 203.0.113.10/32`. Her CIDR için panelde SSH kabul kuralı gerekir. **Ayarları kaydet** veya Doğrula/Uygula ile DB’ye yazılır; sayfa yenilenince korunur.
 - ufw/firewalld: tespit/list desteklenir; structured apply şu an nftables/iptables odaklı.

@@ -455,12 +455,124 @@ type fwApplyBody struct {
 	ManagementSSHPort string   `json:"management_ssh_port"`
 }
 
+type fwSettingsBody struct {
+	ManagementCIDRs   []string `json:"management_cidrs"`
+	ManagementSSHPort string   `json:"management_ssh_port"`
+}
+
+const (
+	settingFWMgmtCIDRs = "fw_management_cidrs"
+	settingFWSSHPort   = "fw_management_ssh_port"
+)
+
+func (h *FirewallHandler) GetSettings(w http.ResponseWriter, r *http.Request) {
+	WriteJSON(w, http.StatusOK, h.loadFWSettings(r))
+}
+
+func (h *FirewallHandler) PutSettings(w http.ResponseWriter, r *http.Request) {
+	var body fwSettingsBody
+	if err := DecodeJSON(r, &body); err != nil {
+		WriteError(w, http.StatusBadRequest, "validation_failed", "invalid json")
+		return
+	}
+	cidrs, port, err := normalizeFWSettings(body.ManagementCIDRs, body.ManagementSSHPort)
+	if err != nil {
+		WriteError(w, http.StatusBadRequest, "validation_failed", err.Error())
+		return
+	}
+	if err := h.saveFWSettings(r, cidrs, port); err != nil {
+		WriteError(w, http.StatusInternalServerError, "internal", "save failed")
+		return
+	}
+	writeAudit(h.Store, r, "firewall.settings", "platform_settings", settingFWMgmtCIDRs, map[string]any{
+		"management_cidrs": cidrs, "management_ssh_port": port,
+	})
+	WriteJSON(w, http.StatusOK, fwSettingsBody{ManagementCIDRs: cidrs, ManagementSSHPort: port})
+}
+
+func (h *FirewallHandler) loadFWSettings(r *http.Request) fwSettingsBody {
+	raw, _ := h.Store.GetSetting(r.Context(), settingFWMgmtCIDRs)
+	port, _ := h.Store.GetSetting(r.Context(), settingFWSSHPort)
+	cidrs, sshPort, _ := normalizeFWSettings(parseStoredCIDRs(raw), port)
+	return fwSettingsBody{ManagementCIDRs: cidrs, ManagementSSHPort: sshPort}
+}
+
+func (h *FirewallHandler) saveFWSettings(r *http.Request, cidrs []string, port string) error {
+	if err := h.Store.SetSetting(r.Context(), settingFWMgmtCIDRs, strings.Join(cidrs, "\n")); err != nil {
+		return err
+	}
+	return h.Store.SetSetting(r.Context(), settingFWSSHPort, port)
+}
+
+func parseStoredCIDRs(raw string) []string {
+	if strings.TrimSpace(raw) == "" {
+		return nil
+	}
+	return strings.FieldsFunc(raw, func(r rune) bool {
+		return r == ',' || r == ';' || r == '\n' || r == '\r' || r == '\t' || r == ' '
+	})
+}
+
+func normalizeFWSettings(cidrs []string, port string) ([]string, string, error) {
+	port = strings.TrimSpace(port)
+	if port == "" {
+		port = "22"
+	}
+	if _, err := strconv.Atoi(port); err != nil {
+		return nil, "", fmt.Errorf("invalid management_ssh_port")
+	}
+	p, _ := strconv.Atoi(port)
+	if p < 1 || p > 65535 {
+		return nil, "", fmt.Errorf("invalid management_ssh_port")
+	}
+	var out []string
+	seen := map[string]struct{}{}
+	for _, c := range cidrs {
+		c = strings.TrimSpace(c)
+		if c == "" {
+			continue
+		}
+		if ip := net.ParseIP(c); ip != nil {
+			if ip.To4() != nil {
+				c = ip.To4().String() + "/32"
+			} else {
+				c = ip.String() + "/128"
+			}
+		} else if _, _, err := net.ParseCIDR(c); err != nil {
+			return nil, "", fmt.Errorf("invalid management CIDR %q", c)
+		}
+		if _, ok := seen[c]; ok {
+			continue
+		}
+		seen[c] = struct{}{}
+		out = append(out, c)
+	}
+	return out, port, nil
+}
+
 func (h *FirewallHandler) Validate(w http.ResponseWriter, r *http.Request) {
 	h.runAgent(w, r, false)
 }
 
 func (h *FirewallHandler) Apply(w http.ResponseWriter, r *http.Request) {
 	h.runAgent(w, r, true)
+}
+
+func (h *FirewallHandler) resolveMgmt(r *http.Request, body fwApplyBody, persist bool) (cidrs []string, port string, err error) {
+	cidrs, port, err = normalizeFWSettings(body.ManagementCIDRs, body.ManagementSSHPort)
+	if err != nil {
+		return nil, "", err
+	}
+	if len(body.ManagementCIDRs) == 0 && strings.TrimSpace(body.ManagementSSHPort) == "" {
+		saved := h.loadFWSettings(r)
+		return saved.ManagementCIDRs, saved.ManagementSSHPort, nil
+	}
+	if persist {
+		if err := h.saveFWSettings(r, cidrs, port); err != nil {
+			return nil, "", fmt.Errorf("save settings: %w", err)
+		}
+	}
+	return cidrs, port, nil
 }
 
 func (h *FirewallHandler) runAgent(w http.ResponseWriter, r *http.Request, apply bool) {
@@ -472,13 +584,23 @@ func (h *FirewallHandler) runAgent(w http.ResponseWriter, r *http.Request, apply
 	if r.Body != nil && r.ContentLength != 0 {
 		_ = DecodeJSON(r, &body)
 	}
+	cidrs, port, err := h.resolveMgmt(r, body, true)
+	if err != nil {
+		code := http.StatusBadRequest
+		key := "validation_failed"
+		if strings.Contains(err.Error(), "save") {
+			code, key = http.StatusInternalServerError, "internal"
+		}
+		WriteError(w, code, key, err.Error())
+		return
+	}
 	norms, err := h.expandDesired(r)
 	if err != nil {
 		WriteError(w, http.StatusBadRequest, "validation_failed", err.Error())
 		return
 	}
 	req := fwagent.ApplyReq{
-		Rules: norms, ManagementCIDRs: body.ManagementCIDRs, ManagementSSHPort: body.ManagementSSHPort,
+		Rules: norms, ManagementCIDRs: cidrs, ManagementSSHPort: port,
 	}
 	if apply {
 		out, err := h.Agent.Apply(r.Context(), req)
@@ -552,13 +674,18 @@ func (h *FirewallHandler) runLifecycle(w http.ResponseWriter, r *http.Request, a
 	if r.Body != nil && r.ContentLength != 0 {
 		_ = DecodeJSON(r, &body)
 	}
+	cidrs, port, err := h.resolveMgmt(r, body, true)
+	if err != nil {
+		WriteError(w, http.StatusBadRequest, "validation_failed", err.Error())
+		return
+	}
 	norms, err := h.expandDesired(r)
 	if err != nil {
 		WriteError(w, http.StatusBadRequest, "validation_failed", err.Error())
 		return
 	}
 	req := fwagent.ApplyReq{
-		Rules: norms, ManagementCIDRs: body.ManagementCIDRs, ManagementSSHPort: body.ManagementSSHPort,
+		Rules: norms, ManagementCIDRs: cidrs, ManagementSSHPort: port,
 	}
 	var out map[string]any
 	switch action {

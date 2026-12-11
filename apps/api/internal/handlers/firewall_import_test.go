@@ -7,6 +7,22 @@ import (
 	"github.com/nginx-proxy-waf/api/internal/models"
 )
 
+func TestNormalizeFWSettingsMultipleCIDRs(t *testing.T) {
+	cidrs, port, err := normalizeFWSettings([]string{"37.9.203.228", "203.0.113.10/32", "37.9.203.228/32"}, "22")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if port != "22" {
+		t.Fatalf("port=%s", port)
+	}
+	if len(cidrs) != 2 || cidrs[0] != "37.9.203.228/32" || cidrs[1] != "203.0.113.10/32" {
+		t.Fatalf("%v", cidrs)
+	}
+	if _, _, err := normalizeFWSettings([]string{"not-a-cidr"}, "22"); err == nil {
+		t.Fatal("expected invalid cidr error")
+	}
+}
+
 func TestPlanFirewallImportKeepsManualAndDropsStale(t *testing.T) {
 	manual := models.FWRule{
 		ID: uuid.New(), Name: "SSH yönetim", Enabled: true, Priority: 10,
