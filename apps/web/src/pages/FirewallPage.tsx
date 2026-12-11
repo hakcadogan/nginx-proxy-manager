@@ -471,10 +471,10 @@ export default function FirewallPage() {
             {t("rollback")}
           </button>
         </div>
-        <div className="action-icons" role="group" aria-label={t("fwLifecycleGroup")}>
+        <div className="action-icons fw-lifecycle" role="group" aria-label={t("fwLifecycleGroup")}>
           <button
             type="button"
-            className="icon-btn secondary"
+            className="icon-btn secondary tone-stop"
             title={t("fwStop")}
             aria-label={t("fwStop")}
             onClick={() => void lifecycle("stop")}
@@ -485,7 +485,7 @@ export default function FirewallPage() {
           </button>
           <button
             type="button"
-            className="icon-btn secondary"
+            className="icon-btn secondary tone-start"
             title={t("fwStart")}
             aria-label={t("fwStart")}
             onClick={() => void lifecycle("start")}
@@ -496,7 +496,7 @@ export default function FirewallPage() {
           </button>
           <button
             type="button"
-            className="icon-btn secondary"
+            className="icon-btn secondary tone-restart"
             title={t("fwRestart")}
             aria-label={t("fwRestart")}
             onClick={() => void lifecycle("restart")}
@@ -509,7 +509,7 @@ export default function FirewallPage() {
           </button>
           <button
             type="button"
-            className="icon-btn secondary"
+            className="icon-btn secondary tone-reload"
             title={t("fwReload")}
             aria-label={t("fwReload")}
             onClick={() => void lifecycle("reload")}

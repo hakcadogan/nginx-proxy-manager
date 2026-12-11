@@ -26,18 +26,11 @@ gen_token() {
   fi
 }
 
+# Prefer fresh go build so stale repo binaries are not reinstalled (DOCKER-USER filter).
 resolve_binary() {
   if [[ -n "${NSP_FIREWALL_AGENT_BIN:-}" ]]; then
     [[ -x "${NSP_FIREWALL_AGENT_BIN}" ]] || die "NSP_FIREWALL_AGENT_BIN çalıştırılabilir değil: ${NSP_FIREWALL_AGENT_BIN}"
     echo "${NSP_FIREWALL_AGENT_BIN}"
-    return
-  fi
-  if [[ -x "${SCRIPT_DIR}/nsp-firewall-agent" ]]; then
-    echo "${SCRIPT_DIR}/nsp-firewall-agent"
-    return
-  fi
-  if [[ -x "${REPO_ROOT}/apps/firewall-agent/nsp-firewall-agent" ]]; then
-    echo "${REPO_ROOT}/apps/firewall-agent/nsp-firewall-agent"
     return
   fi
   if command -v go >/dev/null 2>&1; then
@@ -49,7 +42,31 @@ resolve_binary() {
     echo "${REPO_ROOT}/apps/firewall-agent/nsp-firewall-agent"
     return
   fi
+  if [[ -x "${SCRIPT_DIR}/nsp-firewall-agent" ]]; then
+    echo "→ uyarı: Go yok; hazır binary kullanılıyor: ${SCRIPT_DIR}/nsp-firewall-agent" >&2
+    echo "${SCRIPT_DIR}/nsp-firewall-agent"
+    return
+  fi
+  if [[ -x "${REPO_ROOT}/apps/firewall-agent/nsp-firewall-agent" ]]; then
+    echo "→ uyarı: Go yok; hazır binary kullanılıyor: ${REPO_ROOT}/apps/firewall-agent/nsp-firewall-agent" >&2
+    echo "${REPO_ROOT}/apps/firewall-agent/nsp-firewall-agent"
+    return
+  fi
   die "binary yok. Go kurun veya: NSP_FIREWALL_AGENT_BIN=/path/to/nsp-firewall-agent sudo $0"
+}
+
+# Running agent must expose agent_build (DOCKER-USER-capable). Empty = stale process.
+read_agent_build() {
+  local token="$1"
+  local json=""
+  json="$(curl -fsS -H "X-Agent-Token: ${token}" "http://127.0.0.1:8092/v1/status" 2>/dev/null || true)"
+  [[ -n "${json}" ]] || return 0
+  if command -v python3 >/dev/null 2>&1; then
+    python3 -c 'import json,sys; print(json.load(sys.stdin).get("agent_build") or "")' <<<"${json}" 2>/dev/null || true
+    return 0
+  fi
+  # Minimal fallback without python
+  printf '%s' "${json}" | sed -n 's/.*"agent_build"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -1
 }
 
 upsert_env_kv() {
@@ -141,11 +158,13 @@ EOF
 
   install -m 0644 "${UNIT_SRC}" "${UNIT_DST}"
   systemctl daemon-reload
-  systemctl enable --now "${UNIT_NAME}"
+  systemctl enable "${UNIT_NAME}"
+  # enable --now does NOT restart an already-running unit — new binary would stay unloaded.
+  systemctl restart "${UNIT_NAME}"
 
   # health (bind 0.0.0.0 ise loopback üzerinden de cevap verir)
   local ok=0 i
-  for i in 1 2 3 4 5; do
+  for i in 1 2 3 4 5 6 7 8; do
     if curl -fsS "${HEALTH_URL}" >/dev/null 2>&1; then
       ok=1
       break
@@ -154,25 +173,35 @@ EOF
   done
   [[ "${ok}" -eq 1 ]] || die "agent ayağa kalkmadı (${HEALTH_URL}). journalctl -u ${UNIT_NAME}"
 
+  local build=""
+  build="$(read_agent_build "${token}")"
+  if [[ -z "${build}" ]]; then
+    die "agent_build boş — eski süreç hâlâ dinliyor olabilir. journalctl -u ${UNIT_NAME} -e"
+  fi
+  echo "→ agent_build=${build}"
+  case "${build}" in
+    *docker-user*) ;;
+    *)
+      echo "⚠ agent_build DOCKER-USER desteklemiyor gibi (${build}). Kaynak güncel mi?" >&2
+      ;;
+  esac
+
   sync_compose_env "${token}"
 
   cat <<EOF
 
-✓ nsp-firewall-agent kuruldu ve çalışıyor.
+✓ nsp-firewall-agent kuruldu ve yeniden başlatıldı (agent_build=${build}).
 
 API (.env) — install script varsa zaten yazdı:
   FIREWALL_AGENT_URL=http://host.docker.internal:8092
   FIREWALL_AGENT_TOKEN=${token}
 
-Ardından:
-  cd ${REPO_ROOT}/deploy && docker compose up -d api
+Ardından (API/web güncel olsun):
+  cd ${REPO_ROOT}/deploy && docker compose up -d --build api web
 
-Panel → Firewall: agent + Uygula sonrası nsp_active ve docker_user_active açık olmalı
-  (agent_build=2026.12.11-docker-user3 veya daha yeni).
-İlk Firewall sayfası / status çağrısında API varsayılan kuralları ekler (henüz yoksa):
-  nsp-http 80, nsp-https 443, nsp-panel \${WEB_PORT:-18080}, nsp-api 8081, nsp-firewall-agent 8092
-Host’a yazmak için panelden Uygula gerekir.
-Uyarı: ${LISTEN_ADDR} dinleniyor; 8092’yi internete publish etmeyin (yalnız host/Docker bridge).
+Panel → Firewall → Uygula.
+Durumda: NSP politika açık + DOCKER-USER açık + agent_build görünmeli.
+Uyarı: ${LISTEN_ADDR} dinleniyor; 8092’yi internete publish etmeyin.
 EOF
 }
 

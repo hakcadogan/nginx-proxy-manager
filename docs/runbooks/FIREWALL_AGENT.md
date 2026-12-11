@@ -8,17 +8,18 @@ Repo kökünden:
 
 ```bash
 sudo ./deploy/firewall-agent/install.sh
-cd deploy && docker compose up -d api
+cd deploy && docker compose up -d --build api web
 ```
 
 Script:
 
-1. Binary’yi derler (veya `NSP_FIREWALL_AGENT_BIN` ile hazır binary kullanır)
+1. Go varsa **her seferinde** yeniden derler (eski `nsp-firewall-agent` dosyasını körlemesine kullanmaz)
 2. Token üretir, `/etc/nsp/firewall-agent.env` + systemd unit kurar
-3. Servisi başlatır ve health kontrol eder
-4. Varsa kök / `deploy/.env` içine `FIREWALL_AGENT_URL` + `TOKEN` yazar
+3. Servisi **`systemctl restart`** eder (`enable --now` çalışan süreci yenilemezdi)
+4. `agent_build` doğrular (boşsa kurulum başarısız sayılır)
+5. Varsa kök / `deploy/.env` içine `FIREWALL_AGENT_URL` + `TOKEN` yazar
 
-Panel → **Firewall** yeşil/configured görünmeli.
+Panel → **Firewall** → **Uygula**. Durumda `DOCKER-USER açık` ve `agent_build=…docker-user…` görünmeli.
 
 İlk status/rules çağrısında API, yoksa şu varsayılan **accept/in/tcp** kurallarını listeye ekler: `nsp-http` (80), `nsp-https` (443), `nsp-panel` (`WEB_PORT`, varsayılan 18080), `nsp-api` (8081, yalnızca host’ta publish edilmişse anlamlı), `nsp-firewall-agent` (8092, API→host-gateway; internete publish etmeyin). Seed sürümle tamamlanır (`fw_platform_defaults_seeded=v2`); eksik `nsp-*` adları `WHERE NOT EXISTS` ile eklenir (Status∥ListRules yarışı çift kayıt üretmez; varsa en eski satır kalır). Host’a yazmak için **Uygula** gerekir.
 
