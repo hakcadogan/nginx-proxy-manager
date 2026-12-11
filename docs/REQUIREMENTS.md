@@ -3,7 +3,7 @@
 **Versiyon:** 1.0.0  
 **Durum:** Planlama (kod yok)  
 **Son güncelleme:** 2026-10-22  
-**Toplam gereksinim:** 148
+**Toplam gereksinim:** 153
 
 Bu belge proje kapsamının **tek kaynağıdır**. Her gereksinimin benzersiz ID’si, aşaması, modülü, bağımlılığı, kabul kriteri ve doğrulama testi vardır. Hiçbir gereksinim plansız bırakılmaz.
 
@@ -59,7 +59,7 @@ Bu belge proje kapsamının **tek kaynağıdır**. Her gereksinimin benzersiz ID
 | REQ-PROXY-010 | Host enable/disable (trafik kesme) | P01 | proxy | REQ-CFG-002 | VERIFIED | Disabled host 503 veya config dışı | Integration |
 | REQ-PROXY-011 | Çoklu domain / alias (server_name) | P01 | proxy | REQ-PROXY-001 | VERIFIED | Alias’lar server_name’de | Config unit |
 | REQ-PROXY-012 | Upstream scheme (http/https) ve SNI | P03 | proxy | REQ-LB-001 | VERIFIED | HTTPS upstream + SNI | Integration |
-| REQ-PROXY-013 | HSTS / güvenlik header preset’leri | P06 | proxy | REQ-PROXY-001 | VERIFIED | Preset uygulanır | Config + header E2E |
+| REQ-PROXY-013 | HSTS / nosniff (Cloudflare tarzı; SSL + HTTPS yönlendirme şart) | P06 | proxy | REQ-PROXY-001, REQ-PROXY-005 | IMPLEMENTED | max-age / includeSubDomains / preload / nosniff conf’te | Config unit + header smoke |
 | REQ-PROXY-014 | HTTP/HTTPS dinleme seçenekleri (listen 80/443) | P06 | proxy | REQ-PROXY-001 | VERIFIED | Host bazlı listen_http / listen_https | Config unit + apply smoke |
 | REQ-PROXY-015 | HTTP/2 dinleme (ssl http2) | P06 | proxy | REQ-PROXY-014, REQ-SSL-001 | VERIFIED | TLS server’da http2 aç/kapa | Config unit |
 | REQ-PROXY-016 | İstek gövde boyutu limiti (client_max_body_size) | P06 | proxy | REQ-PROXY-001 | VERIFIED | Host bazlı size (örn. 10m) | Config unit + apply smoke |
@@ -69,6 +69,9 @@ Bu belge proje kapsamının **tek kaynağıdır**. Her gereksinimin benzersiz ID
 | REQ-PROXY-020 | Proxy host upstream bağlantı testi (TCP probe) | P06 | proxy | REQ-PROXY-001 | VERIFIED | POST /hosts/{id}/probe | API smoke |
 | REQ-PROXY-021 | NPM tarzı named custom includes (`data/nginx/custom/`) | P06 | proxy | REQ-CFG-008, REQ-CFG-002 | VERIFIED | Allowlist dosya adları; UI editör yok; `nginx -t` + rollback | Config unit |
 | REQ-PROXY-022 | Varsayılan HTML hata sayfaları (403/404/429/5xx) | P06 | proxy | REQ-CFG-001 | IMPLEMENTED | `error_page` + `data/nginx/error_pages/`; upstream için `proxy_intercept_errors` | Config unit + apply smoke |
+| REQ-PROXY-023 | Named access list CRUD (NPM tarzı) | P06 | proxy | REQ-DATA-001 | IMPLEMENTED | Liste + IP/CIDR allow/deny satırları | API + unit |
+| REQ-PROXY-024 | Access list eşleşme kaynağı (client / peer) | P06 | proxy | REQ-PROXY-023, REQ-PROXY-019 | IMPLEMENTED | `client`=$remote_addr; `peer`=$realip_remote_addr + geo; Cloudflare preset | Config unit |
+| REQ-PROXY-025 | Access list’i proxy host’a atama | P06 | proxy | REQ-PROXY-023, REQ-CFG-001 | IMPLEMENTED | Host’ta `access_list_id`; conf’te 403 | Config unit + apply |
 
 ---
 
@@ -170,7 +173,7 @@ Bu belge proje kapsamının **tek kaynağıdır**. Her gereksinimin benzersiz ID
 | REQ-IDS-014 | Korumalı CIDR (yönetim/loopback) | P05 | ids | REQ-IDS-005 | VERIFIED | Ban/deny reddedilir; CrowdSec skip | Unit + API |
 | REQ-IDS-015 | Trusted-proxy gerçek IP uyarısı | P05 | ids | REQ-PROXY-014 | VERIFIED | Trusted proxy yoksa uyarı; XFF spoof yok | API smoke |
 | REQ-IDS-016 | İsteğe bağlı GeoIP (ülke kodu) | P05 | ids | REQ-IDS-012 | DEFERRED | MMDB bağlanınca country_code | — |
-| REQ-IDS-017 | Tespit eşikleri UI (scenario/profile) | P05 | ids | REQ-IDS-004, REQ-IDS-010 | VERIFIED | Panelden capacity/leakspeed/blackhole/ban süresi; serbest YAML yok; agent ile apply+HUP | Unit + API smoke |
+| REQ-IDS-017 | Tespit eşikleri UI (scenario/profile) | P05 | ids | REQ-IDS-004, REQ-IDS-010 | VERIFIED | Panelden capacity/leakspeed/blackhole/ban süresi; HTTP probing status (404/403/400) ayrı seçilebilir; serbest YAML yok; agent ile apply+HUP | Unit + API smoke |
 | REQ-IDS-018 | CSV/toplu IP politika ekleme | P05 | ids | REQ-IDS-005 | VERIFIED | Ortak gerekçe + IP listesi; max 500; tek apply | API smoke + UI |
 | REQ-IDS-019 | IDS engelleme aktif/pasif | P05 | ids | REQ-IDS-003 | VERIFIED | Panelden active/passive; pasifte nginx deny yok | Unit + API |
 
@@ -215,6 +218,7 @@ Bu belge proje kapsamının **tek kaynağıdır**. Her gereksinimin benzersiz ID
 | REQ-API-012 | Idempotent write (Idempotency-Key) kritik işlemlerde | P06 | api | REQ-API-004 | VERIFIED | Çift apply güvenli | Idempotency test |
 | REQ-API-013 | Rate limit API (kontrol düzlemi) | P06 | api | REQ-AUTH-001 | VERIFIED | Brute-force yavaşlatma | Abuse test |
 | REQ-API-014 | Backup / restore endpoints | P06 | api | REQ-OBS-004 | VERIFIED | Yedek al/yükle | Integration |
+| REQ-API-015 | Access list endpoints | P06 | api | REQ-PROXY-023 | IMPLEMENTED | CRUD + Cloudflare preset | Contract / smoke |
 
 ---
 
@@ -234,6 +238,7 @@ Bu belge proje kapsamının **tek kaynağıdır**. Her gereksinimin benzersiz ID
 | REQ-UI-010 | Dashboard (metrik özeti) | P06 | ui | REQ-OBS-001 | VERIFIED | Temel KPI’lar | UI test |
 | REQ-UI-011 | Erişilebilir form validasyonu | P01 | ui | REQ-UI-001 | VERIFIED | Hatalar kullanıcıya | Component test |
 | REQ-UI-012 | Oturum timeout / yeniden giriş | P01 | ui | REQ-AUTH-002 | VERIFIED | Expire sonrası login | E2E |
+| REQ-UI-013 | Access list yönetim + host atama UI | P06 | ui | REQ-API-015, REQ-UI-003 | IMPLEMENTED | Liste CRUD, Cloudflare preset, host select | UI smoke |
 
 ---
 

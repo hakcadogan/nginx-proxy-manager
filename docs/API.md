@@ -48,6 +48,15 @@ Bu belge uygulama öncesi **sözleşme iskeletidir**. Kesin şemalar OpenAPI’d
 | POST | `/hosts/{id}/enable` | P01 | REQ-PROXY-010 |
 | POST | `/hosts/{id}/disable` | P01 | REQ-PROXY-010 |
 | POST | `/hosts/{id}/probe` | P06 | REQ-PROXY-020 |
+
+Host gövdesi (REQ-PROXY-013): `hsts_max_age` (0\|1–12 ay saniye değerleri), `hsts_include_subdomains`, `hsts_preload`, `nosniff`. HSTS conf’e yalnızca sertifika + `listen_https` + `force_https` iken yazılır. Eski `security_headers_preset` kaldırıldı.
+
+| GET | `/access-lists` | P06 | REQ-API-015, REQ-PROXY-023 |
+| POST | `/access-lists` | P06 | REQ-API-015 |
+| GET | `/access-lists/{id}` | P06 | REQ-API-015 |
+| PATCH | `/access-lists/{id}` | P06 | REQ-API-015 |
+| DELETE | `/access-lists/{id}` | P06 | REQ-API-015 |
+| GET | `/access-lists/presets/cloudflare` | P06 | REQ-PROXY-024 | peer-mode CF edge CIDRs |
 | GET | `/settings/network` | P06 | REQ-PROXY-019 |
 | PUT | `/settings/network` | P06 | REQ-PROXY-019 |
 | GET/PUT | `/settings/logs` | P06 | REQ-OBS-006 | log rotate enabled/max_mb/keep/interval |

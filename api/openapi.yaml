@@ -205,6 +205,60 @@ paths:
           schema: { type: string, format: uuid }
       responses:
         "200": { description: Deleted }
+  /access-lists:
+    get:
+      operationId: listAccessLists
+      summary: List access lists (REQ-PROXY-023, REQ-API-015)
+      security: [{ cookieAuth: [] }]
+      responses:
+        "200": { description: OK }
+    post:
+      operationId: createAccessList
+      summary: Create access list
+      security: [{ cookieAuth: [] }]
+      responses:
+        "201": { description: Created }
+  /access-lists/presets/cloudflare:
+    get:
+      operationId: cloudflareAccessListPreset
+      summary: Cloudflare edge CIDR preset (peer match_source) (REQ-PROXY-024)
+      security: [{ cookieAuth: [] }]
+      responses:
+        "200": { description: OK }
+  /access-lists/{id}:
+    get:
+      operationId: getAccessList
+      summary: Get access list
+      security: [{ cookieAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200": { description: OK }
+    patch:
+      operationId: updateAccessList
+      summary: Update access list
+      security: [{ cookieAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200": { description: OK }
+    delete:
+      operationId: deleteAccessList
+      summary: Delete access list
+      security: [{ cookieAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "204": { description: Deleted }
   /audit-logs:
     get:
       operationId: listAuditLogs

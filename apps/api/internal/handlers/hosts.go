@@ -266,9 +266,6 @@ func normalizeHost(h *models.ProxyHost) {
 	for i := range h.Aliases {
 		h.Aliases[i] = strings.ToLower(strings.TrimSpace(h.Aliases[i]))
 	}
-	if h.SecurityHeadersPreset == "" {
-		h.SecurityHeadersPreset = "none"
-	}
 	if h.ProxyProtocol == "" {
 		h.ProxyProtocol = "http"
 	}

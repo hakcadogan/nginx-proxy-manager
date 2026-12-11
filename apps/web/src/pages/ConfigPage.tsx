@@ -12,6 +12,19 @@ type Version = {
   created_at: string;
 };
 
+/** Normalize pasted IP/CIDR lists (comma, semicolon, whitespace, newlines) → CSV. */
+function normalizeTrustedProxies(raw: string): string {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const part of raw.split(/[,;\s]+/)) {
+    const v = part.trim();
+    if (!v || seen.has(v)) continue;
+    seen.add(v);
+    out.push(v);
+  }
+  return out.join(", ");
+}
+
 export default function ConfigPage() {
   const { t } = useTranslation();
   const [status, setStatus] = useState<Record<string, unknown> | null>(null);
@@ -36,7 +49,7 @@ export default function ConfigPage() {
     ]);
     setStatus(s);
     setVersions(v.items || []);
-    setTrusted(net.trusted_proxies || "");
+    setTrusted(normalizeTrustedProxies(net.trusted_proxies || ""));
     setRealIP(net.real_ip_header || "X-Forwarded-For");
     setLogEnabled(!!logs.enabled);
     setLogMaxMB(logs.max_mb || 100);
@@ -96,10 +109,12 @@ export default function ConfigPage() {
     e.preventDefault();
     setNetMsg("");
     setError("");
+    const normalized = normalizeTrustedProxies(trusted);
+    setTrusted(normalized);
     try {
       await api("/api/v1/settings/network", {
         method: "PUT",
-        body: JSON.stringify({ trusted_proxies: trusted, real_ip_header: realIP }),
+        body: JSON.stringify({ trusted_proxies: normalized, real_ip_header: realIP }),
       });
       setNetMsg(t("savedOk"));
     } catch (err) {
@@ -175,10 +190,12 @@ export default function ConfigPage() {
             <label htmlFor="trusted">{t("trustedProxies")}</label>
             <textarea
               id="trusted"
-              rows={2}
+              rows={10}
               value={trusted}
               onChange={(e) => setTrusted(e.target.value)}
-              placeholder="10.0.0.0/8, 192.168.0.1"
+              onBlur={() => setTrusted(normalizeTrustedProxies(trusted))}
+              placeholder={"10.0.0.0/8\n192.168.0.1\n203.0.113.0/24"}
+              style={{ minHeight: "12rem", fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace" }}
             />
             <p className="field-hint">{t("trustedProxiesHint")}</p>
           </div>

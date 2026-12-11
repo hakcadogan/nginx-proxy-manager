@@ -18,9 +18,9 @@
 
 ## 2. Sahiplenilen gereksinimler
 
-`REQ-PROXY-013`, `REQ-PROXY-014`, `REQ-PROXY-015`, `REQ-PROXY-016`, `REQ-PROXY-017`, `REQ-PROXY-018`, `REQ-PROXY-019`, `REQ-PROXY-020`, `REQ-PROXY-021`, `REQ-LB-012`, `REQ-LB-013`, `REQ-WAF-013`, `REQ-WAF-014`, `REQ-WAF-015`, `REQ-WAF-016`, `REQ-WAF-019`, `REQ-SSL-014`, `REQ-RATE-005`, `REQ-RATE-006`, `REQ-API-012`, `REQ-API-013`, `REQ-API-014`, `REQ-UI-009`, `REQ-UI-010`, `REQ-DATA-006`, `REQ-DATA-007`, `REQ-AUTH-006`, `REQ-AUTH-007`, `REQ-AUTH-008`, `REQ-OPS-007`, `REQ-OPS-008`, `REQ-OPS-009`, `REQ-OBS-001`, `REQ-OBS-004`, `REQ-OBS-005`, `REQ-OBS-006`, `REQ-OBS-007`, `REQ-QA-006`, `REQ-QA-007`, `REQ-QA-008`, `REQ-QA-010`
+`REQ-PROXY-013`, `REQ-PROXY-014`, `REQ-PROXY-015`, `REQ-PROXY-016`, `REQ-PROXY-017`, `REQ-PROXY-018`, `REQ-PROXY-019`, `REQ-PROXY-020`, `REQ-PROXY-021`, `REQ-PROXY-023`, `REQ-PROXY-024`, `REQ-PROXY-025`, `REQ-LB-012`, `REQ-LB-013`, `REQ-WAF-013`, `REQ-WAF-014`, `REQ-WAF-015`, `REQ-WAF-016`, `REQ-WAF-019`, `REQ-SSL-014`, `REQ-RATE-005`, `REQ-RATE-006`, `REQ-API-012`, `REQ-API-013`, `REQ-API-014`, `REQ-API-015`, `REQ-UI-009`, `REQ-UI-010`, `REQ-UI-013`, `REQ-DATA-006`, `REQ-DATA-007`, `REQ-AUTH-006`, `REQ-AUTH-007`, `REQ-AUTH-008`, `REQ-OPS-007`, `REQ-OPS-008`, `REQ-OPS-009`, `REQ-OBS-001`, `REQ-OBS-004`, `REQ-OBS-005`, `REQ-OBS-006`, `REQ-OBS-007`, `REQ-QA-006`, `REQ-QA-007`, `REQ-QA-008`, `REQ-QA-010`
 
-**Sayı:** 41
+**Sayı:** 46
 
 ## 3. Production checklist (`REQ-QA-010`)
 
@@ -48,7 +48,7 @@
 | 6.6 | Alerts (expiry, reload) | OBS-007 | VERIFIED |
 | 6.7 | Backup/restore API + job | OBS-004/005, API-014, DATA-007 | OBS-004/API-014/DATA-007 VERIFIED; OBS-005 IMPLEMENTED |
 | 6.8 | Retention + file log rotate (panel `settings/logs`) | DATA-006, OBS-006 | VERIFIED |
-| 6.9 | Security headers preset | PROXY-013 | VERIFIED |
+| 6.9 | HSTS / nosniff (CF tarzı; basic/strict kaldırıldı) | PROXY-013 | IMPLEMENTED |
 | 6.10 | 429 challenge policy | RATE-005 | VERIFIED |
 | 6.11 | Idempotency + API rate limit | API-012,013 | VERIFIED |
 | 6.12 | Resource limits, non-root | OPS-007,009 | VERIFIED |
@@ -56,6 +56,7 @@
 | 6.14 | OCSP if feasible | SSL-014 | VERIFIED |
 | 6.15 | Scan CI + load smoke | QA-007,008 | VERIFIED |
 | 6.16 | Sign-off checklist | QA-010 | IMPLEMENTED (imza bekliyor) |
+| 6.17 | Access lists (NPM ACL + peer/Cloudflare) | PROXY-023..025, API-015, UI-013 | IMPLEMENTED |
 
 ## 5. Kabul kriterleri
 

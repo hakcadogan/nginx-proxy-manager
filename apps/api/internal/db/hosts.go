@@ -17,8 +17,9 @@ id, primary_domain, aliases, upstream_scheme, upstream_host, upstream_port,
 path_prefix, enabled, force_https, websocket_support, access_log_enabled,
 COALESCE(access_log_format,'main'),
 COALESCE(error_log_enabled,true),
-custom_headers, locations, rate_limit_profile_id, certificate_id, upstream_id, waf_enabled,
-COALESCE(security_headers_preset,'none'),
+custom_headers, locations, rate_limit_profile_id, access_list_id, certificate_id, upstream_id, waf_enabled,
+COALESCE(hsts_max_age,0), COALESCE(hsts_include_subdomains,false),
+COALESCE(hsts_preload,false), COALESCE(nosniff,false),
 COALESCE(listen_http,true), COALESCE(listen_https,true), COALESCE(http2,true),
 COALESCE(client_max_body_size,'10m'),
 COALESCE(connect_timeout,'5s'), COALESCE(send_timeout,'60s'), COALESCE(read_timeout,'60s'),
@@ -33,9 +34,6 @@ type scannable interface {
 func applyHostDefaults(h *models.ProxyHost) {
 	if h.Aliases == nil {
 		h.Aliases = []string{}
-	}
-	if h.SecurityHeadersPreset == "" {
-		h.SecurityHeadersPreset = "none"
 	}
 	if h.ClientMaxBodySize == "" {
 		h.ClientMaxBodySize = "10m"
@@ -65,8 +63,8 @@ func scanHost(row scannable) (models.ProxyHost, error) {
 		&h.ID, &h.PrimaryDomain, &h.Aliases, &h.UpstreamScheme, &h.UpstreamHost, &h.UpstreamPort,
 		&h.PathPrefix, &h.Enabled, &h.ForceHTTPS, &h.WebsocketSupport, &h.AccessLogEnabled,
 		&h.AccessLogFormat, &h.ErrorLogEnabled,
-		&headers, &locs, &h.RateLimitProfileID, &h.CertificateID, &h.UpstreamID, &h.WAFEnabled,
-		&h.SecurityHeadersPreset,
+		&headers, &locs, &h.RateLimitProfileID, &h.AccessListID, &h.CertificateID, &h.UpstreamID, &h.WAFEnabled,
+		&h.HSTSMaxAge, &h.HSTSIncludeSubdomains, &h.HSTSPreload, &h.Nosniff,
 		&h.ListenHTTP, &h.ListenHTTPS, &h.HTTP2, &h.ClientMaxBodySize,
 		&h.ConnectTimeout, &h.SendTimeout, &h.ReadTimeout, &h.ProxyProtocol,
 		&methods,
@@ -181,15 +179,17 @@ func (s *Store) CreateHost(ctx context.Context, h models.ProxyHost) (models.Prox
 			primary_domain, aliases, upstream_scheme, upstream_host, upstream_port,
 			path_prefix, enabled, force_https, websocket_support, access_log_enabled, access_log_format,
 			error_log_enabled,
-			custom_headers, locations, rate_limit_profile_id, certificate_id, upstream_id, waf_enabled,
-			security_headers_preset, listen_http, listen_https, http2, client_max_body_size,
+			custom_headers, locations, rate_limit_profile_id, access_list_id, certificate_id, upstream_id, waf_enabled,
+			hsts_max_age, hsts_include_subdomains, hsts_preload, nosniff,
+			listen_http, listen_https, http2, client_max_body_size,
 			connect_timeout, send_timeout, read_timeout, proxy_protocol, allowed_methods
-		) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28)
+		) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32)
 		RETURNING `+hostSelectCols,
 		h.PrimaryDomain, h.Aliases, h.UpstreamScheme, h.UpstreamHost, h.UpstreamPort,
 		h.PathPrefix, h.Enabled, h.ForceHTTPS, h.WebsocketSupport, h.AccessLogEnabled, h.AccessLogFormat,
 		h.ErrorLogEnabled,
-		headers, locs, h.RateLimitProfileID, h.CertificateID, h.UpstreamID, h.WAFEnabled, h.SecurityHeadersPreset,
+		headers, locs, h.RateLimitProfileID, h.AccessListID, h.CertificateID, h.UpstreamID, h.WAFEnabled,
+		h.HSTSMaxAge, h.HSTSIncludeSubdomains, h.HSTSPreload, h.Nosniff,
 		h.ListenHTTP, h.ListenHTTPS, h.HTTP2, h.ClientMaxBodySize,
 		h.ConnectTimeout, h.SendTimeout, h.ReadTimeout, h.ProxyProtocol, methods,
 	)
@@ -206,15 +206,17 @@ func (s *Store) UpdateHost(ctx context.Context, h models.ProxyHost) (models.Prox
 			primary_domain=$2, aliases=$3, upstream_scheme=$4, upstream_host=$5, upstream_port=$6,
 			path_prefix=$7, enabled=$8, force_https=$9, websocket_support=$10, access_log_enabled=$11, access_log_format=$12,
 			error_log_enabled=$13,
-			custom_headers=$14, locations=$15, rate_limit_profile_id=$16, certificate_id=$17, upstream_id=$18, waf_enabled=$19,
-			security_headers_preset=$20, listen_http=$21, listen_https=$22, http2=$23, client_max_body_size=$24,
-			connect_timeout=$25, send_timeout=$26, read_timeout=$27, proxy_protocol=$28, allowed_methods=$29, updated_at=now()
+			custom_headers=$14, locations=$15, rate_limit_profile_id=$16, access_list_id=$17, certificate_id=$18, upstream_id=$19, waf_enabled=$20,
+			hsts_max_age=$21, hsts_include_subdomains=$22, hsts_preload=$23, nosniff=$24,
+			listen_http=$25, listen_https=$26, http2=$27, client_max_body_size=$28,
+			connect_timeout=$29, send_timeout=$30, read_timeout=$31, proxy_protocol=$32, allowed_methods=$33, updated_at=now()
 		WHERE id=$1 AND deleted_at IS NULL
 		RETURNING `+hostSelectCols,
 		h.ID, h.PrimaryDomain, h.Aliases, h.UpstreamScheme, h.UpstreamHost, h.UpstreamPort,
 		h.PathPrefix, h.Enabled, h.ForceHTTPS, h.WebsocketSupport, h.AccessLogEnabled, h.AccessLogFormat,
 		h.ErrorLogEnabled,
-		headers, locs, h.RateLimitProfileID, h.CertificateID, h.UpstreamID, h.WAFEnabled, h.SecurityHeadersPreset,
+		headers, locs, h.RateLimitProfileID, h.AccessListID, h.CertificateID, h.UpstreamID, h.WAFEnabled,
+		h.HSTSMaxAge, h.HSTSIncludeSubdomains, h.HSTSPreload, h.Nosniff,
 		h.ListenHTTP, h.ListenHTTPS, h.HTTP2, h.ClientMaxBodySize,
 		h.ConnectTimeout, h.SendTimeout, h.ReadTimeout, h.ProxyProtocol, methods,
 	)

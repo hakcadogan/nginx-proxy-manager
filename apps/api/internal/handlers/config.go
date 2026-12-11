@@ -95,6 +95,14 @@ func (h *ConfigHandler) renderDesired(ctx context.Context) (string, string, erro
 	if err != nil {
 		return "", "", err
 	}
+	accessLists, err := h.Store.ListAccessLists(ctx)
+	if err != nil {
+		return "", "", err
+	}
+	alMap := map[string]models.AccessList{}
+	for _, al := range accessLists {
+		alMap[al.ID.String()] = al
+	}
 	trusted, _ := h.Store.GetSetting(ctx, "trusted_proxies")
 	realIPHdr, _ := h.Store.GetSetting(ctx, "real_ip_header")
 	if realIPHdr == "" {
@@ -109,6 +117,7 @@ func (h *ConfigHandler) renderDesired(ctx context.Context) (string, string, erro
 		IPPolicies: ips, ACMEWebRoot: h.Cfg.ACMEWebRoot,
 		TrustedProxies: trusted, RealIPHeader: realIPHdr,
 		IDSEnforcement: idsEnforcement,
+		AccessLists:    alMap,
 	})
 	if err != nil {
 		return "", "", err

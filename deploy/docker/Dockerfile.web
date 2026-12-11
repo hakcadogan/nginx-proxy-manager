@@ -1,7 +1,8 @@
 FROM node:22-alpine AS build
 WORKDIR /src
 COPY apps/web/package.json apps/web/package-lock.json* ./
-RUN npm install
+RUN npm ci
+# Source only — node_modules excluded via repo-root .dockerignore
 COPY apps/web/ ./
 RUN npm run build
 

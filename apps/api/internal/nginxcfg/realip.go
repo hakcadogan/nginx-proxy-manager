@@ -19,7 +19,10 @@ func RenderRealIP(trustedCSV, header string) (string, error) {
 		return "", fmt.Errorf("invalid real_ip_header")
 	}
 	var b strings.Builder
-	for _, part := range strings.Split(trustedCSV, ",") {
+	// Accept comma, whitespace, or newline separated lists (UI normalizes to CSV).
+	for _, part := range strings.FieldsFunc(trustedCSV, func(r rune) bool {
+		return r == ',' || r == ';' || r == '\n' || r == '\r' || r == '\t' || r == ' '
+	}) {
 		cidr := strings.TrimSpace(part)
 		if cidr == "" {
 			continue

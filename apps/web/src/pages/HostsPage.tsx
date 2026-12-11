@@ -28,7 +28,10 @@ type Host = {
   access_log_format?: string;
   error_log_enabled?: boolean;
   waf_enabled?: boolean;
-  security_headers_preset?: string;
+  hsts_max_age?: number;
+  hsts_include_subdomains?: boolean;
+  hsts_preload?: boolean;
+  nosniff?: boolean;
   aliases: string[];
   custom_headers?: HeaderRule[];
   locations?: {
@@ -41,6 +44,7 @@ type Host = {
   }[];
   certificate_id?: string | null;
   rate_limit_profile_id?: string | null;
+  access_list_id?: string | null;
   allowed_methods?: string[];
   listen_http?: boolean;
   listen_https?: boolean;
@@ -55,6 +59,7 @@ type Host = {
 type Pool = { id: string; name: string };
 type Cert = { id: string; name: string; kind?: string; domains?: string[] };
 type RateProfile = { id: string; name: string; requests_per_second: number; burst: number };
+type AccessListOpt = { id: string; name: string; match_source?: string; enabled?: boolean };
 
 /** NPM-style SSL label for host list (REQ-UI / host inventory). */
 function sslLabel(
@@ -109,8 +114,12 @@ type FormState = {
   headers: HeaderRule[];
   locations: LocationForm[];
   certificate_id: string;
-  security_headers_preset: string;
+  hsts_max_age: number;
+  hsts_include_subdomains: boolean;
+  hsts_preload: boolean;
+  nosniff: boolean;
   rate_limit_profile_id: string;
+  access_list_id: string;
   allowed_methods: string;
 };
 
@@ -139,8 +148,12 @@ const emptyForm = (): FormState => ({
   headers: [],
   locations: [],
   certificate_id: "",
-  security_headers_preset: "none",
+  hsts_max_age: 0,
+  hsts_include_subdomains: false,
+  hsts_preload: false,
+  nosniff: false,
   rate_limit_profile_id: "",
+  access_list_id: "",
   allowed_methods: "",
 });
 
@@ -194,8 +207,12 @@ function hostToForm(h: Host): FormState {
       rate_limit_profile_id: l.rate_limit_profile_id || "",
     })),
     certificate_id: h.certificate_id || "",
-    security_headers_preset: h.security_headers_preset || "none",
+    hsts_max_age: h.hsts_max_age ?? 0,
+    hsts_include_subdomains: h.hsts_include_subdomains ?? false,
+    hsts_preload: h.hsts_preload ?? false,
+    nosniff: h.nosniff ?? false,
     rate_limit_profile_id: h.rate_limit_profile_id || "",
+    access_list_id: h.access_list_id || "",
     allowed_methods: (h.allowed_methods || []).join(","),
   };
 }
@@ -213,6 +230,7 @@ export default function HostsPage() {
   const [pools, setPools] = useState<Pool[]>([]);
   const [certs, setCerts] = useState<Cert[]>([]);
   const [rates, setRates] = useState<RateProfile[]>([]);
+  const [accessLists, setAccessLists] = useState<AccessListOpt[]>([]);
   const [listError, setListError] = useState("");
   const [ok, setOk] = useState("");
   const [q, setQ] = useState("");
@@ -226,16 +244,18 @@ export default function HostsPage() {
   const [form, setForm] = useState<FormState>(emptyForm);
 
   async function load() {
-    const [hosts, ups, c, rl] = await Promise.all([
+    const [hosts, ups, c, rl, al] = await Promise.all([
       api<{ items: Host[] }>("/api/v1/hosts"),
       api<{ items: Pool[] }>("/api/v1/upstreams"),
       api<{ items: Cert[] }>("/api/v1/certificates"),
       api<{ items: RateProfile[] }>("/api/v1/rate-limits"),
+      api<{ items: AccessListOpt[] }>("/api/v1/access-lists"),
     ]);
     setItems(hosts.items || []);
     setPools(ups.items || []);
     setCerts(c.items || []);
     setRates(rl.items || []);
+    setAccessLists(al.items || []);
   }
 
   useEffect(() => {
@@ -362,9 +382,13 @@ export default function HostsPage() {
       custom_headers,
       locations,
       waf_enabled: baseline?.waf_enabled ?? true,
-      security_headers_preset: form.security_headers_preset || "none",
+      hsts_max_age: form.hsts_max_age || 0,
+      hsts_include_subdomains: form.hsts_max_age > 0 && form.hsts_include_subdomains,
+      hsts_preload: form.hsts_max_age > 0 && form.hsts_preload,
+      nosniff: form.nosniff,
       certificate_id: form.certificate_id || null,
       rate_limit_profile_id: form.rate_limit_profile_id || null,
+      access_list_id: form.access_list_id || null,
       allowed_methods: parseMethods(form.allowed_methods),
     };
     if (form.upstream_id) {
@@ -939,18 +963,107 @@ export default function HostsPage() {
                     />
                     HTTP/2
                   </label>
-                  <div>
-                    <label htmlFor="secHeaders">{t("securityHeaders")}</label>
-                    <select
-                      id="secHeaders"
-                      value={form.security_headers_preset}
-                      onChange={(e) => setForm({ ...form, security_headers_preset: e.target.value })}
-                    >
-                      <option value="none">{t("none")}</option>
-                      <option value="basic">basic</option>
-                      <option value="strict">strict</option>
-                    </select>
-                  </div>
+                  {(() => {
+                    const hstsReady = Boolean(form.certificate_id && form.listen_https && form.force_https);
+                    const hstsOn = form.hsts_max_age > 0;
+                    return (
+                      <div className="stack" style={{ gap: "0.75rem", marginTop: "0.5rem" }}>
+                        <h3 className="heading-with-help" style={{ margin: 0, fontSize: "1rem" }}>
+                          {t("hstsSection")}
+                          <HelpTip text={t("hstsHint")} />
+                        </h3>
+                        {!hstsReady ? (
+                          <p className="field-hint">{t("hstsNeedSsl")}</p>
+                        ) : (
+                          <>
+                            <div>
+                              <label htmlFor="hstsMaxAge" className="heading-with-help">
+                                {t("hstsMaxAge")}
+                                <HelpTip text={t("hstsMaxAgeHint")} />
+                              </label>
+                              <select
+                                id="hstsMaxAge"
+                                value={form.hsts_max_age}
+                                onChange={(e) => {
+                                  const v = Number(e.target.value);
+                                  setForm({
+                                    ...form,
+                                    hsts_max_age: v,
+                                    hsts_include_subdomains: v > 0 ? form.hsts_include_subdomains : false,
+                                    hsts_preload: v > 0 ? form.hsts_preload : false,
+                                  });
+                                }}
+                              >
+                                <option value={0}>{t("hstsMaxAge0")}</option>
+                                <option value={2592000}>{t("hstsMaxAge1m")}</option>
+                                <option value={5184000}>{t("hstsMaxAge2m")}</option>
+                                <option value={7776000}>{t("hstsMaxAge3m")}</option>
+                                <option value={10368000}>{t("hstsMaxAge4m")}</option>
+                                <option value={12960000}>{t("hstsMaxAge5m")}</option>
+                                <option value={15552000}>{t("hstsMaxAge6m")}</option>
+                                <option value={31536000}>{t("hstsMaxAge12m")}</option>
+                                {form.hsts_max_age === 63072000 && (
+                                  <option value={63072000}>2 years (legacy)</option>
+                                )}
+                              </select>
+                            </div>
+                            <label className="check-row" style={!hstsOn ? { opacity: 0.55 } : undefined}>
+                              <input
+                                type="checkbox"
+                                disabled={!hstsOn}
+                                checked={hstsOn && form.hsts_include_subdomains}
+                                onChange={(e) =>
+                                  setForm({
+                                    ...form,
+                                    hsts_include_subdomains: e.target.checked,
+                                    hsts_preload: e.target.checked ? form.hsts_preload : false,
+                                  })
+                                }
+                              />
+                              <span className="heading-with-help">
+                                {t("hstsSubdomains")}
+                                <HelpTip text={t("hstsSubdomainsHint")} />
+                              </span>
+                            </label>
+                            <label
+                              className="check-row"
+                              style={!hstsOn || !form.hsts_include_subdomains ? { opacity: 0.55 } : undefined}
+                            >
+                              <input
+                                type="checkbox"
+                                disabled={!hstsOn || !form.hsts_include_subdomains}
+                                checked={hstsOn && form.hsts_preload}
+                                onChange={(e) =>
+                                  setForm({
+                                    ...form,
+                                    hsts_preload: e.target.checked,
+                                    hsts_include_subdomains: e.target.checked
+                                      ? true
+                                      : form.hsts_include_subdomains,
+                                  })
+                                }
+                              />
+                              <span className="heading-with-help">
+                                {t("hstsPreload")}
+                                <HelpTip text={t("hstsPreloadHint")} />
+                              </span>
+                            </label>
+                            <label className="check-row">
+                              <input
+                                type="checkbox"
+                                checked={form.nosniff}
+                                onChange={(e) => setForm({ ...form, nosniff: e.target.checked })}
+                              />
+                              <span className="heading-with-help">
+                                {t("nosniff")}
+                                <HelpTip text={t("nosniffHint")} />
+                              </span>
+                            </label>
+                          </>
+                        )}
+                      </div>
+                    );
+                  })()}
                 </div>
               )}
 
@@ -1042,6 +1155,28 @@ export default function HostsPage() {
                       </select>
                       <p className="field-hint">{t("rateNeedsTrustedProxies")}</p>
                     </div>
+                    <div>
+                      <label htmlFor="acl" className="heading-with-help">
+                        {t("accessList")}
+                        <HelpTip text={t("helpHostAccessList")} />
+                      </label>
+                      <select
+                        id="acl"
+                        value={form.access_list_id}
+                        onChange={(e) => setForm({ ...form, access_list_id: e.target.value })}
+                      >
+                        <option value="">{t("none")}</option>
+                        {accessLists.map((a) => (
+                          <option key={a.id} value={a.id}>
+                            {a.name}
+                            {a.match_source === "peer" ? ` (${t("accessListPeer")})` : ""}
+                            {a.enabled === false ? ` [${t("disabled")}]` : ""}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+                  <div className="row loc-grid">
                     <div>
                       <label htmlFor="methods">{t("allowedMethods")}</label>
                       <input

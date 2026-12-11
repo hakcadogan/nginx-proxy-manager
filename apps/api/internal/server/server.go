@@ -21,6 +21,7 @@ func New(cfg config.Config, store *db.Store, sessions *auth.SessionStore, log *s
 	authH := &handlers.AuthHandler{Store: store, Sessions: sessions, Cfg: cfg}
 	cfgH := &handlers.ConfigHandler{Store: store, Cfg: cfg}
 	hostH := &handlers.HostHandler{Store: store, ApplyHook: cfgH.ApplyNow}
+	aclH := &handlers.AccessListHandler{Store: store, ApplyHook: cfgH.ApplyNow}
 	userH := &handlers.UserHandler{Store: store}
 	miscH := &handlers.MiscHandler{Store: store, AppVersion: "0.6.0-production"}
 	certH := &handlers.CertHandler{
@@ -103,6 +104,14 @@ func New(cfg config.Config, store *db.Store, sessions *auth.SessionStore, log *s
 	mux.Handle("POST /api/v1/rate-limits", protect(auth.PermRateWrite, miscH.CreateRateLimit))
 	mux.Handle("PATCH /api/v1/rate-limits/{id}", protect(auth.PermRateWrite, miscH.UpdateRateLimit))
 	mux.Handle("DELETE /api/v1/rate-limits/{id}", protect(auth.PermRateWrite, miscH.DeleteRateLimit))
+
+	mux.Handle("GET /api/v1/access-lists", protect(auth.PermHostsRead, aclH.List))
+	mux.Handle("POST /api/v1/access-lists", protect(auth.PermHostsWrite, aclH.Create))
+	mux.Handle("GET /api/v1/access-lists/presets/cloudflare", protect(auth.PermHostsRead, aclH.CloudflarePreset))
+	mux.Handle("GET /api/v1/access-lists/{id}", protect(auth.PermHostsRead, aclH.Get))
+	mux.Handle("PATCH /api/v1/access-lists/{id}", protect(auth.PermHostsWrite, aclH.Update))
+	mux.Handle("DELETE /api/v1/access-lists/{id}", protect(auth.PermHostsWrite, aclH.Delete))
+
 	mux.Handle("GET /api/v1/audit-logs", protect(auth.PermAuditRead, miscH.ListAudit))
 
 	mux.Handle("GET /api/v1/users", protect(auth.PermUsersWrite, userH.List))

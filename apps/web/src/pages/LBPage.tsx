@@ -52,6 +52,38 @@ const ALGOS = [
 
 const DEFAULT_NEXT = "error timeout http_502 http_503 http_504";
 
+/** Allowlisted proxy_next_upstream tokens shown as end-user checkboxes (REQ-LB-013). */
+const RETRY_CONDS = [
+  "error",
+  "timeout",
+  "invalid_header",
+  "http_500",
+  "http_502",
+  "http_503",
+  "http_504",
+  "http_403",
+  "http_404",
+  "http_429",
+] as const;
+
+function parseRetryTokens(s: string): Set<string> {
+  return new Set(
+    s
+      .trim()
+      .toLowerCase()
+      .split(/\s+/)
+      .filter(Boolean),
+  );
+}
+
+function serializeRetryTokens(tokens: Set<string>, off: boolean, nonIdempotent: boolean): string {
+  if (off) return "off";
+  const ordered: string[] = RETRY_CONDS.filter((c) => tokens.has(c));
+  if (nonIdempotent) ordered.push("non_idempotent");
+  // No conditions selected → disable retries (clearer than silently restoring defaults).
+  return ordered.length ? ordered.join(" ") : "off";
+}
+
 const emptyPoolForm = () => ({
   name: "",
   algorithm: "round_robin",
@@ -389,6 +421,9 @@ export default function LBPage() {
           {t("passiveHealthSection")}
           <HelpTip text={t("helpPassiveHealthSection")} />
         </h3>
+        <p className="muted" style={{ margin: "0 0 0.5rem", fontSize: 13 }}>
+          {t("passiveHealthHint")}
+        </p>
         <div className="row loc-grid">
           <div>
             <label>{t("maxFails")}</label>
@@ -398,6 +433,7 @@ export default function LBPage() {
               value={form.max_fails}
               onChange={(e) => setForm({ ...form, max_fails: Number(e.target.value) })}
             />
+            <p className="field-hint">{t("maxFailsHint")}</p>
           </div>
           <div>
             <label>{t("failTimeout")}</label>
@@ -405,6 +441,7 @@ export default function LBPage() {
               value={form.fail_timeout}
               onChange={(e) => setForm({ ...form, fail_timeout: e.target.value })}
             />
+            <p className="field-hint">{t("failTimeoutHint")}</p>
           </div>
         </div>
 
@@ -447,14 +484,77 @@ export default function LBPage() {
           {t("retrySection")}
           <HelpTip text={t("helpRetrySection")} />
         </h3>
-        <div>
-          <label>{t("nextUpstream")}</label>
-          <input
-            value={form.next_upstream}
-            onChange={(e) => setForm({ ...form, next_upstream: e.target.value })}
-            placeholder={DEFAULT_NEXT}
-          />
-        </div>
+        <p className="muted" style={{ margin: "0 0 0.5rem", fontSize: 13 }}>
+          {t("retryHint")}
+        </p>
+        {(() => {
+          const tokens = parseRetryTokens(form.next_upstream);
+          const retryOff = tokens.has("off");
+          const setRetry = (next: Set<string>, off: boolean, nonIdem: boolean) => {
+            setForm({
+              ...form,
+              next_upstream: serializeRetryTokens(next, off, nonIdem),
+            });
+          };
+          return (
+            <>
+              <label className="check-row" style={{ marginBottom: "0.5rem" }}>
+                <input
+                  type="checkbox"
+                  checked={retryOff}
+                  onChange={(e) => {
+                    if (e.target.checked) {
+                      setRetry(new Set(), true, false);
+                    } else {
+                      setRetry(parseRetryTokens(DEFAULT_NEXT), false, false);
+                    }
+                  }}
+                />
+                {t("nextUpstreamOff")}
+              </label>
+              <div className="muted" style={{ fontSize: 13, marginBottom: "0.35rem" }}>
+                {t("nextUpstream")}
+              </div>
+              <div
+                className="row"
+                style={{ gap: "0.75rem 1.25rem", flexWrap: "wrap", marginBottom: "0.65rem", opacity: retryOff ? 0.45 : 1 }}
+              >
+                {RETRY_CONDS.map((c) => (
+                  <label key={c} className="check-row">
+                    <input
+                      type="checkbox"
+                      disabled={retryOff}
+                      checked={!retryOff && tokens.has(c)}
+                      onChange={(e) => {
+                        const next = new Set(tokens);
+                        next.delete("off");
+                        next.delete("non_idempotent");
+                        if (e.target.checked) next.add(c);
+                        else next.delete(c);
+                        setRetry(next, false, nonIdempotent);
+                      }}
+                    />
+                    {t(`retryCond_${c}`)}
+                  </label>
+                ))}
+              </div>
+              <label className="check-row" style={{ marginBottom: "0.5rem", opacity: retryOff ? 0.45 : 1 }}>
+                <input
+                  type="checkbox"
+                  disabled={retryOff}
+                  checked={!retryOff && nonIdempotent}
+                  onChange={(e) => {
+                    const next = new Set(tokens);
+                    next.delete("off");
+                    next.delete("non_idempotent");
+                    setRetry(next, false, e.target.checked);
+                  }}
+                />
+                {t("retryCond_non_idempotent")}
+              </label>
+            </>
+          );
+        })()}
         {nonIdempotent && (
           <div className="callout warn">
             <strong>{t("retryNonIdempotentTitle")}</strong>
@@ -471,6 +571,7 @@ export default function LBPage() {
               value={form.next_upstream_tries}
               onChange={(e) => setForm({ ...form, next_upstream_tries: Number(e.target.value) })}
             />
+            <p className="field-hint">{t("nextUpstreamTriesHint")}</p>
           </div>
           <div>
             <label>{t("nextUpstreamTimeout")}</label>
@@ -479,6 +580,7 @@ export default function LBPage() {
               onChange={(e) => setForm({ ...form, next_upstream_timeout: e.target.value })}
               placeholder="0"
             />
+            <p className="field-hint">{t("nextUpstreamTimeoutHint")}</p>
           </div>
         </div>
       </>

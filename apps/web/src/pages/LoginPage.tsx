@@ -1,6 +1,7 @@
 import { FormEvent, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api, User } from "../api";
+import { getStoredTheme, setTheme, ThemeMode } from "../theme";
 
 export default function LoginPage({ onAuthed }: { onAuthed: (u: User) => void }) {
   const { t, i18n } = useTranslation();
@@ -12,6 +13,7 @@ export default function LoginPage({ onAuthed }: { onAuthed: (u: User) => void })
   const [bootstrapRequired, setBootstrapRequired] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [theme, setThemeState] = useState<ThemeMode>(() => getStoredTheme());
 
   useEffect(() => {
     api<{ bootstrap_required: boolean }>("/api/v1/auth/bootstrap/status")
@@ -105,22 +107,37 @@ export default function LoginPage({ onAuthed }: { onAuthed: (u: User) => void })
             />
           </div>
         )}
-        <div className="row" style={{ justifyContent: "space-between" }}>
+        <div className="row" style={{ justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
           <button type="submit" disabled={busy}>
             {bootstrapRequired ? t("bootstrap") : t("login")}
           </button>
-          <select
-            value={i18n.language.startsWith("tr") ? "tr" : "en"}
-            onChange={(e) => {
-              void i18n.changeLanguage(e.target.value);
-              localStorage.setItem("nsp_lang", e.target.value);
-            }}
-            style={{ width: "auto" }}
-            aria-label={t("language")}
-          >
-            <option value="tr">TR</option>
-            <option value="en">EN</option>
-          </select>
+          <div className="row" style={{ gap: 8 }}>
+            <select
+              value={i18n.language.startsWith("tr") ? "tr" : "en"}
+              onChange={(e) => {
+                void i18n.changeLanguage(e.target.value);
+                localStorage.setItem("nsp_lang", e.target.value);
+              }}
+              style={{ width: "auto" }}
+              aria-label={t("language")}
+            >
+              <option value="tr">TR</option>
+              <option value="en">EN</option>
+            </select>
+            <select
+              value={theme}
+              onChange={(e) => {
+                const mode = e.target.value as ThemeMode;
+                setTheme(mode);
+                setThemeState(mode);
+              }}
+              style={{ width: "auto" }}
+              aria-label={t("theme")}
+            >
+              <option value="light">{t("themeLight")}</option>
+              <option value="dark">{t("themeDark")}</option>
+            </select>
+          </div>
         </div>
         {error && <div className="error">{error}</div>}
       </form>

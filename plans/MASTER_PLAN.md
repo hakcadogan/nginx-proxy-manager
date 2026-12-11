@@ -55,6 +55,8 @@ P01 MVP ──► P02 SSL ──► P03 LB ──► P04 WAF ──► P05 IDS/I
 | RISK-14 | CrowdSec scenario override yanlış eşik | False positive ban / kaçan tarama | Allowlist alanlar + Validate; serbest YAML yok (REQ-IDS-017) | P05 |
 | RISK-15 | CrowdSec LAPI machine credentials desync / CAPI 403 | Engine restart loop | Volume reset + `DISABLE_ONLINE_API=true` (lab) | P05 |
 | RISK-16 | Boot-time HUP before CrowdSec signal handlers | exit 2 restart loop; agent unreachable | Entrypoint: copy overrides without HUP; agent `kill -HUP 1` only after stable | P05 |
+| RISK-17 | Access list peer mode + missing trusted_proxies / stale CF CIDRs | Yanlış 403 veya kenar bypass | UI uyarısı; Cloudflare preset pin + doküman; trusted_proxies hatırlatması | P06 |
+| RISK-18 | HSTS preload / includeSubDomains + HTTPS’siz alt domain | Alt domain erişim kaybı | UI HelpTip uyarısı; max-age=0 ile kapatma; preload yalnız includeSubDomains ile | P06 |
 
 ## 5. Tanım: “bitti” (Definition of Done)
 

@@ -38,6 +38,7 @@ type DetectionSettings = {
   http_probing_capacity: number;
   http_probing_leakspeed: string;
   http_probing_blackhole: string;
+  http_probing_statuses: string[]; // subset of 404/403/400; [] = probing off
   http_crawl_capacity: number;
   http_crawl_leakspeed: string;
   http_crawl_blackhole: string;
@@ -46,6 +47,8 @@ type DetectionSettings = {
   http_bf_blackhole: string;
   ban_duration: string;
 };
+
+const PROBING_STATUSES = ["404", "403", "400"] as const;
 
 type Tab = "policies" | "timeline" | "history" | "protected" | "detection";
 type PolicyKind = "ban" | "allow" | "deny";
@@ -65,6 +68,7 @@ const emptyDetection = (): DetectionSettings => ({
   http_probing_capacity: 10,
   http_probing_leakspeed: "10s",
   http_probing_blackhole: "5m",
+  http_probing_statuses: ["404", "403", "400"],
   http_crawl_capacity: 40,
   http_crawl_leakspeed: "0.5s",
   http_crawl_blackhole: "1m",
@@ -209,7 +213,16 @@ export default function IDSPage() {
       agent_ok: boolean;
       agent_error?: string;
     }>("/api/v1/ids/detection");
-    if (data.settings) setDetection({ ...emptyDetection(), ...data.settings });
+    if (data.settings) {
+      const base = emptyDetection();
+      setDetection({
+        ...base,
+        ...data.settings,
+        http_probing_statuses: Array.isArray(data.settings.http_probing_statuses)
+          ? data.settings.http_probing_statuses
+          : base.http_probing_statuses,
+      });
+    }
     setAgentOK(!!data.agent_ok);
     setAgentError(data.agent_error || "");
   }
@@ -826,31 +839,71 @@ export default function IDSPage() {
               <p className="muted" style={{ margin: 0, fontSize: 13 }}>
                 {t("idsDetProbingHelp")}
               </p>
+              <div className="row" style={{ gap: "1rem", flexWrap: "wrap", marginTop: 4 }}>
+                {PROBING_STATUSES.map((st) => {
+                  const on = (detection.http_probing_statuses || []).includes(st);
+                  return (
+                    <label key={st} className="check-row">
+                      <input
+                        type="checkbox"
+                        checked={on}
+                        onChange={(e) => {
+                          const cur = new Set(detection.http_probing_statuses || []);
+                          if (e.target.checked) cur.add(st);
+                          else cur.delete(st);
+                          setDet(
+                            "http_probing_statuses",
+                            PROBING_STATUSES.filter((x) => cur.has(x)),
+                          );
+                        }}
+                      />
+                      {t("idsDetProbingStatus", { status: st })}
+                    </label>
+                  );
+                })}
+              </div>
+              {(detection.http_probing_statuses || []).length === 0 && (
+                <p className="muted" style={{ margin: 0, fontSize: 13 }}>
+                  {t("idsDetProbingOff")}
+                </p>
+              )}
               <div className="row" style={{ gap: 12, flexWrap: "wrap" }}>
                 <div>
-                  <label>{t("idsDetCapacity")}</label>
+                  <label className="heading-with-help">
+                    {t("idsDetCapacity")}
+                    <HelpTip text={t("idsDetCapacityHint")} />
+                  </label>
                   <input
                     type="number"
                     min={1}
                     max={10000}
                     value={detection.http_probing_capacity}
                     onChange={(e) => setDet("http_probing_capacity", Number(e.target.value) || 0)}
+                    disabled={(detection.http_probing_statuses || []).length === 0}
                   />
                 </div>
                 <div>
-                  <label>{t("idsDetLeakSpeed")}</label>
+                  <label className="heading-with-help">
+                    {t("idsDetLeakSpeed")}
+                    <HelpTip text={t("idsDetLeakSpeedHint")} />
+                  </label>
                   <input
                     value={detection.http_probing_leakspeed}
                     onChange={(e) => setDet("http_probing_leakspeed", e.target.value)}
                     placeholder="10s"
+                    disabled={(detection.http_probing_statuses || []).length === 0}
                   />
                 </div>
                 <div>
-                  <label>{t("idsDetBlackhole")}</label>
+                  <label className="heading-with-help">
+                    {t("idsDetBlackhole")}
+                    <HelpTip text={t("idsDetBlackholeHint")} />
+                  </label>
                   <input
                     value={detection.http_probing_blackhole}
                     onChange={(e) => setDet("http_probing_blackhole", e.target.value)}
                     placeholder="5m"
+                    disabled={(detection.http_probing_statuses || []).length === 0}
                   />
                 </div>
               </div>
@@ -863,7 +916,10 @@ export default function IDSPage() {
               </p>
               <div className="row" style={{ gap: 12, flexWrap: "wrap" }}>
                 <div>
-                  <label>{t("idsDetCapacity")}</label>
+                  <label className="heading-with-help">
+                    {t("idsDetCapacity")}
+                    <HelpTip text={t("idsDetCapacityHint")} />
+                  </label>
                   <input
                     type="number"
                     min={1}
@@ -873,7 +929,10 @@ export default function IDSPage() {
                   />
                 </div>
                 <div>
-                  <label>{t("idsDetLeakSpeed")}</label>
+                  <label className="heading-with-help">
+                    {t("idsDetLeakSpeed")}
+                    <HelpTip text={t("idsDetLeakSpeedHint")} />
+                  </label>
                   <input
                     value={detection.http_crawl_leakspeed}
                     onChange={(e) => setDet("http_crawl_leakspeed", e.target.value)}
@@ -881,7 +940,10 @@ export default function IDSPage() {
                   />
                 </div>
                 <div>
-                  <label>{t("idsDetBlackhole")}</label>
+                  <label className="heading-with-help">
+                    {t("idsDetBlackhole")}
+                    <HelpTip text={t("idsDetBlackholeHint")} />
+                  </label>
                   <input
                     value={detection.http_crawl_blackhole}
                     onChange={(e) => setDet("http_crawl_blackhole", e.target.value)}
@@ -898,7 +960,10 @@ export default function IDSPage() {
               </p>
               <div className="row" style={{ gap: 12, flexWrap: "wrap" }}>
                 <div>
-                  <label>{t("idsDetCapacity")}</label>
+                  <label className="heading-with-help">
+                    {t("idsDetCapacity")}
+                    <HelpTip text={t("idsDetCapacityHint")} />
+                  </label>
                   <input
                     type="number"
                     min={1}
@@ -908,7 +973,10 @@ export default function IDSPage() {
                   />
                 </div>
                 <div>
-                  <label>{t("idsDetLeakSpeed")}</label>
+                  <label className="heading-with-help">
+                    {t("idsDetLeakSpeed")}
+                    <HelpTip text={t("idsDetLeakSpeedHint")} />
+                  </label>
                   <input
                     value={detection.http_bf_leakspeed}
                     onChange={(e) => setDet("http_bf_leakspeed", e.target.value)}
@@ -916,7 +984,10 @@ export default function IDSPage() {
                   />
                 </div>
                 <div>
-                  <label>{t("idsDetBlackhole")}</label>
+                  <label className="heading-with-help">
+                    {t("idsDetBlackhole")}
+                    <HelpTip text={t("idsDetBlackholeHint")} />
+                  </label>
                   <input
                     value={detection.http_bf_blackhole}
                     onChange={(e) => setDet("http_bf_blackhole", e.target.value)}

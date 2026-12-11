@@ -1,0 +1,12 @@
+# Build contexts use repo root (deploy/docker-compose.yml).
+# Host node_modules must never overwrite image installs (broken .bin → Permission denied).
+**/node_modules
+**/dist
+**/test-results
+**/playwright-report
+**/.git
+**/.vite
+**/*.Zone.Identifier
+data/
+*.md
+!README.md

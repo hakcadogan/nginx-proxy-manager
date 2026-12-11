@@ -454,10 +454,11 @@ func (h *IDSHandler) GetDetection(w http.ResponseWriter, r *http.Request) {
 		"settings": s,
 		"agent_ok": agentOK,
 		"hints": map[string]string{
-			"http_probing_capacity": "Kaç farklı 404/403/400 path sonrası ban (http-probing)",
-			"http_crawl_capacity":   "Agresif crawl eşiği (http-crawl-non_statics)",
-			"http_bf_capacity":      "Auth brute-force eşiği (http-generic-bf)",
-			"ban_duration":          "CrowdSec karar süresi (profiles.yaml)",
+			"http_probing_capacity":  "Kaç farklı sorunlu path sonrası ban (http-probing)",
+			"http_probing_statuses":  "Hangi HTTP status’ler sayılır: 404, 403, 400 (boş = probing kapalı)",
+			"http_crawl_capacity":    "Agresif crawl eşiği (http-crawl-non_statics)",
+			"http_bf_capacity":       "Auth brute-force eşiği (http-generic-bf)",
+			"ban_duration":           "CrowdSec karar süresi (profiles.yaml)",
 		},
 	}
 	if !agentOK && agentErr != "" {

@@ -73,10 +73,14 @@ type ProxyHost struct {
 	CustomHeaders      []HeaderRule   `json:"custom_headers"`
 	Locations          []LocationRule `json:"locations"`
 	RateLimitProfileID *uuid.UUID     `json:"rate_limit_profile_id,omitempty"`
+	AccessListID       *uuid.UUID     `json:"access_list_id,omitempty"`
 	CertificateID      *uuid.UUID     `json:"certificate_id,omitempty"`
 	UpstreamID             *uuid.UUID `json:"upstream_id,omitempty"`
 	WAFEnabled             bool       `json:"waf_enabled"`
-	SecurityHeadersPreset  string     `json:"security_headers_preset"`
+	HSTSMaxAge             int        `json:"hsts_max_age"` // seconds; 0 = off (REQ-PROXY-013)
+	HSTSIncludeSubdomains  bool       `json:"hsts_include_subdomains"`
+	HSTSPreload            bool       `json:"hsts_preload"`
+	Nosniff                bool       `json:"nosniff"` // X-Content-Type-Options: nosniff
 	ListenHTTP             bool       `json:"listen_http"`
 	ListenHTTPS            bool       `json:"listen_https"`
 	HTTP2                  bool       `json:"http2"`
@@ -283,4 +287,25 @@ type Session struct {
 	Role      Role      `json:"role"`
 	CSRFToken string    `json:"csrf_token"`
 	ExpiresAt time.Time `json:"expires_at"`
+}
+
+// AccessList is an NPM-style named IP ACL assignable to proxy hosts (REQ-PROXY-023..025).
+// match_source: client = $remote_addr (after real_ip); peer = $realip_remote_addr (TCP edge).
+type AccessList struct {
+	ID          uuid.UUID        `json:"id"`
+	Name        string           `json:"name"`
+	Description string           `json:"description"`
+	MatchSource string           `json:"match_source"` // client | peer
+	Enabled     bool             `json:"enabled"`
+	Items       []AccessListItem `json:"items"`
+	CreatedAt   time.Time        `json:"created_at"`
+	UpdatedAt   time.Time        `json:"updated_at"`
+}
+
+type AccessListItem struct {
+	ID           uuid.UUID `json:"id,omitempty"`
+	AccessListID uuid.UUID `json:"access_list_id,omitempty"`
+	Directive    string    `json:"directive"` // allow | deny
+	Value        string    `json:"value"`     // IP or CIDR
+	SortOrder    int       `json:"sort_order"`
 }

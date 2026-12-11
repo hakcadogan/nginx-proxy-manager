@@ -30,6 +30,22 @@ func TestRenderRealIPReject(t *testing.T) {
 	}
 }
 
+func TestRenderRealIPMultiline(t *testing.T) {
+	out, err := RenderRealIP("10.0.0.0/8\n192.168.1.1; 172.16.0.0/12", "X-Forwarded-For")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		"set_real_ip_from 10.0.0.0/8;",
+		"set_real_ip_from 192.168.1.1;",
+		"set_real_ip_from 172.16.0.0/12;",
+	} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("missing %q in %s", want, out)
+		}
+	}
+}
+
 func TestRenderAdvancedHost(t *testing.T) {
 	in := RenderInput{
 		TrustedProxies: "10.0.0.0/8",

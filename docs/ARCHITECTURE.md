@@ -138,11 +138,17 @@ Upstream değişiklikleri conf regenerate + reload gerektirir.
 
 - `users`, `roles`, `permissions`, `sessions`
 - `proxy_hosts`, `locations`, `upstreams`, `upstream_members`
+- `access_lists`, `access_list_items` (NPM-style; host `access_list_id`)
 - `certificates`, `certificate_bindings`
 - `waf_policies`, `waf_exceptions`, `security_events`
 - `ip_policies` (allow/deny/ban)
 - `config_versions`, `audit_logs`
 - `settings` (ACME, Cloudflare ref, feature flags)
+
+**Access lists (REQ-PROXY-023..025):** Named allow/deny IP/CIDR lists assigned per host.
+- `match_source=client` → server `allow`/`deny`/`deny all` on `$remote_addr` (after real_ip).
+- `match_source=peer` → `http` `geo $realip_remote_addr` + server `if … return 403` (Cloudflare edge lock).
+- Distinct from global IDS `ip_policies` and WAF ModSec IP allowlist.
 
 ## 10. Gözlemlenebilirlik
 

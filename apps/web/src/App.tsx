@@ -11,8 +11,10 @@ import LBPage from "./pages/LBPage";
 import WAFPage from "./pages/WAFPage";
 import IDSPage from "./pages/IDSPage";
 import RatePage from "./pages/RatePage";
+import AccessListsPage from "./pages/AccessListsPage";
 import DashboardPage from "./pages/DashboardPage";
 import UsersPage from "./pages/UsersPage";
+import { getStoredTheme, setTheme, ThemeMode } from "./theme";
 
 const titles: Record<string, string> = {
   "/": "dashboard",
@@ -20,6 +22,7 @@ const titles: Record<string, string> = {
   "/lb": "lbPools",
   "/waf": "waf",
   "/ids": "ids",
+  "/access-lists": "accessLists",
   "/rate": "rateLimits",
   "/ssl": "ssl",
   "/config": "config",
@@ -32,17 +35,28 @@ const pageHelp: Record<string, string> = {
   "/lb": "helpLB",
   "/waf": "helpWaf",
   "/ids": "helpIds",
+  "/access-lists": "helpAccessLists",
   "/rate": "helpRate",
   "/ssl": "helpSsl",
   "/config": "helpConfig",
   "/users": "helpUsers",
 };
 
+/** Return path after login; only same-origin relative paths. */
+function safeLoginNext(search: string): string {
+  const next = new URLSearchParams(search).get("next") || "";
+  if (next.startsWith("/") && !next.startsWith("//") && !next.startsWith("/login")) {
+    return next;
+  }
+  return "/";
+}
+
 export default function App() {
   const { t, i18n } = useTranslation();
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
   const [navOpen, setNavOpen] = useState(false);
+  const [theme, setThemeState] = useState<ThemeMode>(() => getStoredTheme());
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -58,9 +72,25 @@ export default function App() {
     setNavOpen(false);
   }, [location.pathname]);
 
-  // Escape closes drawer; lock body scroll while open
+  // Drawer is mobile-only; close + unlock when viewport is desktop
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 860px)");
+    const onChange = () => {
+      if (!mq.matches) setNavOpen(false);
+    };
+    onChange();
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, []);
+
+  // Escape closes drawer; lock body scroll only while mobile drawer is open
   useEffect(() => {
     if (!navOpen) return;
+    const mobile = window.matchMedia("(max-width: 860px)").matches;
+    if (!mobile) {
+      setNavOpen(false);
+      return;
+    }
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") setNavOpen(false);
     };
@@ -85,6 +115,11 @@ export default function App() {
     localStorage.setItem("nsp_lang", lng);
   }
 
+  function onThemeChange(mode: ThemeMode) {
+    setTheme(mode);
+    setThemeState(mode);
+  }
+
   if (loading) {
     return <div className="shell muted">{t("loading")}</div>;
   }
@@ -98,7 +133,7 @@ export default function App() {
         path="/login"
         element={
           user ? (
-            <Navigate to="/" replace />
+            <Navigate to={safeLoginNext(location.search)} replace />
           ) : (
             <LoginPage onAuthed={(u) => setUser(u)} />
           )
@@ -108,7 +143,10 @@ export default function App() {
         path="/*"
         element={
           !user ? (
-            <Navigate to="/login" replace />
+            <Navigate
+              to={`/login?next=${encodeURIComponent(location.pathname + location.search)}`}
+              replace
+            />
           ) : (
             <div className={`app-frame ${navOpen ? "nav-open" : ""}`}>
               <div
@@ -141,6 +179,7 @@ export default function App() {
                   <NavLink to="/lb">{t("lbPools")}</NavLink>
                   <NavLink to="/waf">{t("waf")}</NavLink>
                   <NavLink to="/ids">{t("ids")}</NavLink>
+                  <NavLink to="/access-lists">{t("accessLists")}</NavLink>
                   <NavLink to="/rate">{t("rateLimits")}</NavLink>
                   <NavLink to="/ssl">{t("ssl")}</NavLink>
                   <NavLink to="/config">{t("config")}</NavLink>
@@ -161,6 +200,17 @@ export default function App() {
                       >
                         <option value="tr">TR</option>
                         <option value="en">EN</option>
+                      </select>
+                    </label>
+                    <label className="lang-label muted">
+                      {t("theme")}
+                      <select
+                        value={theme}
+                        onChange={(e) => onThemeChange(e.target.value as ThemeMode)}
+                        aria-label={t("theme")}
+                      >
+                        <option value="light">{t("themeLight")}</option>
+                        <option value="dark">{t("themeDark")}</option>
                       </select>
                     </label>
                     <button type="button" className="secondary" onClick={() => void logout()}>
@@ -199,6 +249,7 @@ export default function App() {
                     <Route path="/lb" element={<LBPage />} />
                     <Route path="/waf" element={<WAFPage />} />
                     <Route path="/ids" element={<IDSPage />} />
+                    <Route path="/access-lists" element={<AccessListsPage />} />
                     <Route path="/rate" element={<RatePage />} />
                     <Route path="/ssl" element={<SSLPage />} />
                     <Route path="/config" element={<ConfigPage />} />

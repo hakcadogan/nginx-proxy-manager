@@ -5,6 +5,23 @@ function csrfToken(): string {
   return m ? decodeURIComponent(m[1]) : "";
 }
 
+function isLoginAttempt(path: string): boolean {
+  return (
+    path.includes("/auth/login") ||
+    path.includes("/auth/mfa/login")
+  );
+}
+
+/** Session expired / missing → send user to login (skip login attempts). */
+function redirectToLoginIfNeeded(path: string, status: number) {
+  if (status !== 401) return;
+  if (isLoginAttempt(path)) return;
+  if (window.location.pathname.startsWith("/login")) return;
+  const next = `${window.location.pathname}${window.location.search}`;
+  const q = next && next !== "/" ? `?next=${encodeURIComponent(next)}` : "";
+  window.location.assign(`/login${q}`);
+}
+
 export async function api<T>(
   path: string,
   opts: RequestInit = {},
@@ -20,6 +37,7 @@ export async function api<T>(
   const res = await fetch(path, { ...opts, headers, credentials: "include" });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
+    redirectToLoginIfNeeded(path, res.status);
     const msg = data?.error?.message || res.statusText;
     throw new Error(msg);
   }

@@ -38,6 +38,8 @@ type RenderInput struct {
 	CustomConfDir string
 	// IDSEnforcement: "active" (default) applies allow/deny; "passive" skips nginx deny/allow (REQ-IDS-019).
 	IDSEnforcement string
+	// AccessLists keyed by UUID string (REQ-PROXY-023..025).
+	AccessLists map[string]models.AccessList
 }
 
 var (
@@ -87,6 +89,7 @@ http {
     limit_conn_status 429;
 {{.RealIP}}
 {{.IPAccess}}
+{{.AccessListGeo}}
 {{.LogFormats}}
 {{range .LimitZones}}
     limit_req_zone $binary_remote_addr zone={{.Name}}:10m rate={{.Rate}}r/s;
@@ -166,11 +169,12 @@ const serverTemplate = `
 {{end}}
 {{.MethodGuard}}{{if .ACMEWebRoot}}
         location ^~ /.well-known/acme-challenge/ {
+            allow all;
             root {{.ACMEWebRoot}};
             default_type text/plain;
         }
 {{end}}
-{{.SecurityHeaders}}{{.WAFDirectives}}{{if and .ForceHTTPS .HasTLS .ListenHTTPS}}
+{{.SecurityHeaders}}{{.WAFDirectives}}{{.AccessList}}{{if and .ForceHTTPS .HasTLS .ListenHTTPS}}
         location / {
             return 301 https://$host$request_uri;
         }
@@ -215,7 +219,7 @@ const serverTemplate = `
 {{if .ErrorLog}}
         error_log {{.SSLErrorLogPath}} {{.ErrorLogLevel}};
 {{end}}
-{{.SecurityHeaders}}{{.MethodGuard}}{{.WAFDirectives}}{{if .LimitReqZone}}
+{{.SecurityHeaders}}{{.MethodGuard}}{{.WAFDirectives}}{{.AccessList}}{{if .LimitReqZone}}
 {{if gt .Burst 0}}
         limit_req zone={{.LimitReqZone}} burst={{.Burst}} nodelay;
 {{else}}
@@ -352,6 +356,7 @@ type serverView struct {
 	SecurityHeaders   string
 	CustomServerProxy string // NPM server_proxy.conf (REQ-PROXY-021)
 	ErrorPages        string // REQ-PROXY-022 default HTML error pages
+	AccessList        string // REQ-PROXY-023..025 per-host ACL
 }
 
 // RenderBundle is main nginx.conf + NPM-style per-host files (REQ-OPS-002).
@@ -388,26 +393,41 @@ func NormalizeHostFields(h *models.ProxyHost) {
 	} else {
 		h.AccessLogFormat = strings.ToLower(strings.TrimSpace(h.AccessLogFormat))
 	}
+	if h.HSTSMaxAge <= 0 {
+		h.HSTSMaxAge = 0
+		h.HSTSIncludeSubdomains = false
+		h.HSTSPreload = false
+	} else if h.HSTSPreload {
+		h.HSTSIncludeSubdomains = true
+	}
 }
 
-// SecurityHeadersBlock renders HSTS / security header presets (REQ-PROXY-013).
-func SecurityHeadersBlock(preset string) string {
-	switch strings.ToLower(strings.TrimSpace(preset)) {
-	case "basic":
-		return `        add_header X-Content-Type-Options nosniff always;
-        add_header X-Frame-Options SAMEORIGIN always;
-        add_header Referrer-Policy strict-origin-when-cross-origin always;
-`
-	case "strict":
-		return `        add_header X-Content-Type-Options nosniff always;
-        add_header X-Frame-Options DENY always;
-        add_header Referrer-Policy no-referrer always;
-        add_header Strict-Transport-Security "max-age=63072000; includeSubDomains" always;
-        add_header Content-Security-Policy "default-src 'self'" always;
-`
-	default:
-		return ""
+// AllowedHSTSMaxAges matches Cloudflare-style UI choices (seconds). 63072000 kept for legacy strict migration.
+var AllowedHSTSMaxAges = map[int]struct{}{
+	0: {}, 2592000: {}, 5184000: {}, 7776000: {}, 10368000: {},
+	12960000: {}, 15552000: {}, 31536000: {}, 63072000: {},
+}
+
+// SecurityHeadersBlock renders Cloudflare-style HSTS + nosniff (REQ-PROXY-013).
+// HSTS is emitted only when TLS is active and HTTP→HTTPS redirect is enabled.
+func SecurityHeadersBlock(h models.ProxyHost, hasTLS bool) string {
+	var b strings.Builder
+	hstsOK := hasTLS && h.ForceHTTPS && h.ListenHTTPS && h.HSTSMaxAge > 0
+	if hstsOK {
+		parts := []string{fmt.Sprintf("max-age=%d", h.HSTSMaxAge)}
+		incSub := h.HSTSIncludeSubdomains || h.HSTSPreload
+		if incSub {
+			parts = append(parts, "includeSubDomains")
+		}
+		if h.HSTSPreload {
+			parts = append(parts, "preload")
+		}
+		b.WriteString(fmt.Sprintf("        add_header Strict-Transport-Security %q always;\n", strings.Join(parts, "; ")))
 	}
+	if h.Nosniff && hasTLS && h.ForceHTTPS && h.ListenHTTPS {
+		b.WriteString("        add_header X-Content-Type-Options nosniff always;\n")
+	}
+	return b.String()
 }
 
 func ValidateHost(h models.ProxyHost) error {
@@ -415,10 +435,8 @@ func ValidateHost(h models.ProxyHost) error {
 		return err
 	}
 	NormalizeHostFields(&h)
-	switch h.SecurityHeadersPreset {
-	case "", "none", "basic", "strict":
-	default:
-		return fmt.Errorf("invalid security_headers_preset")
+	if _, ok := AllowedHSTSMaxAges[h.HSTSMaxAge]; !ok {
+		return fmt.Errorf("invalid hsts_max_age")
 	}
 	if h.ProxyProtocol != "http" && h.ProxyProtocol != "grpc" {
 		return fmt.Errorf("invalid proxy_protocol")
@@ -669,6 +687,10 @@ func RenderAll(in RenderInput) (RenderBundle, error) {
 	var upstreamBlocks []string
 	zoneSeen := map[string]bool{}
 	poolSeen := map[string]bool{}
+	if in.AccessLists == nil {
+		in.AccessLists = map[string]models.AccessList{}
+	}
+	usedAccessLists := map[string]bool{}
 
 	ipAccess, err := RenderIPAccessMode(in.IPPolicies, in.IDSEnforcement)
 	if err != nil {
@@ -791,8 +813,7 @@ func RenderAll(in RenderInput) (RenderBundle, error) {
 			NextUpstream:      nextUp,
 			HTTPSUpstream:     httpsUp && !grpc,
 			SNI:               escapeNginxString(sni),
-			MethodGuard:       RenderMethodGuard(h.AllowedMethods, "        "),
-			SecurityHeaders:   SecurityHeadersBlock(h.SecurityHeadersPreset),
+			MethodGuard: RenderMethodGuard(h.AllowedMethods, "        "),
 		}
 		if in.WAF != nil {
 			var hostPol *models.WAFPolicy
@@ -809,6 +830,7 @@ func RenderAll(in RenderInput) (RenderBundle, error) {
 				sv.OCSPStapling = tp.OCSP
 			}
 		}
+		sv.SecurityHeaders = SecurityHeadersBlock(h, sv.HasTLS)
 		// IP-based rate/conn limits require trusted proxies so $remote_addr is the real client (REQ-RATE-008).
 		ipRateOK := strings.TrimSpace(in.TrustedProxies) != ""
 		ensureZone := func(p models.RateLimitProfile) (zname, cname string) {
@@ -868,6 +890,16 @@ func RenderAll(in RenderInput) (RenderBundle, error) {
 			sv.ExtraLocations = append(sv.ExtraLocations, el)
 		}
 		sv.ErrorPages = ErrorPagesSnippetOpts("        ", retryAfter)
+		if h.AccessListID != nil {
+			if al, ok := in.AccessLists[h.AccessListID.String()]; ok && al.Enabled {
+				usedAccessLists[al.ID.String()] = true
+				snippet, err := RenderAccessListServer(al, "        ")
+				if err != nil {
+					return out, fmt.Errorf("host %s access_list: %w", h.PrimaryDomain, err)
+				}
+				sv.AccessList = snippet
+			}
+		}
 
 		var buf bytes.Buffer
 		if err := tmpl.Execute(&buf, sv); err != nil {
@@ -878,6 +910,10 @@ func RenderAll(in RenderInput) (RenderBundle, error) {
 	}
 
 	realIP, err := RenderRealIP(in.TrustedProxies, in.RealIPHeader)
+	if err != nil {
+		return out, err
+	}
+	aclGeo, err := RenderAccessListGeoBlocks(in.AccessLists, usedAccessLists)
 	if err != nil {
 		return out, err
 	}
@@ -892,6 +928,7 @@ func RenderAll(in RenderInput) (RenderBundle, error) {
 		ACMEWebRoot       string
 		RealIP            string
 		IPAccess          string
+		AccessListGeo     string
 		LogFormats        string
 		ErrorLog          string
 		FallbackAccessLog string
@@ -906,7 +943,7 @@ func RenderAll(in RenderInput) (RenderBundle, error) {
 		CustomServerDead  string
 		ErrorPages        string
 	}{
-		zones, upstreamBlocks, escapeNginxString(in.ACMEWebRoot), realIP, ipAccess,
+		zones, upstreamBlocks, escapeNginxString(in.ACMEWebRoot), realIP, ipAccess, aclGeo,
 		RenderLogFormatsBlock(),
 		escapeNginxString(LogDir + "/error.log"),
 		escapeNginxString(LogDir + "/fallback_access.log"),
