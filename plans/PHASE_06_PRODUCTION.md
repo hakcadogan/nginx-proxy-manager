@@ -57,6 +57,7 @@
 | 6.15 | Scan CI + load smoke | QA-007,008 | VERIFIED |
 | 6.16 | Sign-off checklist | QA-010 | IMPLEMENTED (imza bekliyor) |
 | 6.17 | Access lists (NPM ACL + peer/Cloudflare) | PROXY-023..025, API-015, UI-013 | IMPLEMENTED |
+| 6.18 | Log görüntüleme paneli (dosya + audit) | OBS-002, API-010 | IMPLEMENTED |
 
 ## 5. Kabul kriterleri
 

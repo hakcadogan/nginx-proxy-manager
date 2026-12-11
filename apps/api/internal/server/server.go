@@ -92,6 +92,9 @@ func New(cfg config.Config, store *db.Store, sessions *auth.SessionStore, log *s
 	mux.Handle("GET /api/v1/settings/logs", protect(auth.PermConfigRead, setH.GetLogs))
 	mux.Handle("PUT /api/v1/settings/logs", protect(auth.PermConfigWrite, setH.PutLogs))
 	mux.Handle("POST /api/v1/ops/log-rotate", protect(auth.PermConfigWrite, logsH.RotateNow))
+	mux.Handle("GET /api/v1/logs", protect(auth.PermAuditRead, logsH.ListFiles))
+	mux.Handle("GET /api/v1/logs/tail", protect(auth.PermAuditRead, logsH.TailFile))
+	mux.Handle("GET /api/v1/logs/access", protect(auth.PermAuditRead, logsH.ListFiles)) // legacy alias (REQ-OBS-002)
 
 	mux.Handle("POST /api/v1/config/validate", protect(auth.PermConfigWrite, cfgH.Validate))
 	mux.Handle("POST /api/v1/config/apply", protectIdem(auth.PermConfigWrite, cfgH.Apply))

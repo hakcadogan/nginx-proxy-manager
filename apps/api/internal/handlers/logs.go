@@ -9,9 +9,11 @@ import (
 	"github.com/nginx-proxy-waf/api/internal/config"
 	"github.com/nginx-proxy-waf/api/internal/db"
 	"github.com/nginx-proxy-waf/api/internal/logrotate"
+	"github.com/nginx-proxy-waf/api/internal/logview"
+	"github.com/nginx-proxy-waf/api/internal/wafmask"
 )
 
-// LogsHandler — file log rotation under /data/logs (REQ-OBS-006).
+// LogsHandler — file log rotation (REQ-OBS-006) + viewer (REQ-OBS-002).
 type LogsHandler struct {
 	Store  *db.Store
 	Cfg    config.Config
@@ -46,6 +48,44 @@ func (h *LogsHandler) settings(ctx context.Context) (enabled bool, maxMB, keep i
 		}
 	}
 	return
+}
+
+// ListFiles returns log files under /data/logs (REQ-OBS-002).
+func (h *LogsHandler) ListFiles(w http.ResponseWriter, r *http.Request) {
+	files, err := logview.List(h.logsRoot())
+	if err != nil {
+		WriteError(w, http.StatusInternalServerError, "internal", "list failed")
+		return
+	}
+	cat := r.URL.Query().Get("category")
+	if cat != "" {
+		filtered := files[:0]
+		for _, f := range files {
+			if f.Category == cat {
+				filtered = append(filtered, f)
+			}
+		}
+		files = filtered
+	}
+	WriteJSON(w, http.StatusOK, map[string]any{"items": files, "root": h.logsRoot()})
+}
+
+// TailFile returns the last N lines of a log (secrets redacted) (REQ-OBS-002).
+func (h *LogsHandler) TailFile(w http.ResponseWriter, r *http.Request) {
+	rel := r.URL.Query().Get("path")
+	lines, _ := strconv.Atoi(r.URL.Query().Get("lines"))
+	q := r.URL.Query().Get("q")
+	tr, err := logview.Tail(h.logsRoot(), rel, lines)
+	if err != nil {
+		WriteError(w, http.StatusBadRequest, "validation_failed", err.Error())
+		return
+	}
+	redacted := make([]string, len(tr.Lines))
+	for i, ln := range tr.Lines {
+		redacted[i] = wafmask.Redact(ln)
+	}
+	tr.Lines = logview.FilterLines(redacted, q)
+	WriteJSON(w, http.StatusOK, tr)
 }
 
 // RotateNow runs size-based rotation and nginx reopen (REQ-OBS-006).

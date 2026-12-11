@@ -14,6 +14,7 @@ import RatePage from "./pages/RatePage";
 import AccessListsPage from "./pages/AccessListsPage";
 import DashboardPage from "./pages/DashboardPage";
 import UsersPage from "./pages/UsersPage";
+import LogsPage from "./pages/LogsPage";
 import { getStoredTheme, setTheme, ThemeMode } from "./theme";
 
 const titles: Record<string, string> = {
@@ -26,6 +27,7 @@ const titles: Record<string, string> = {
   "/rate": "rateLimits",
   "/ssl": "ssl",
   "/config": "config",
+  "/logs": "logs",
   "/users": "users",
 };
 
@@ -39,6 +41,7 @@ const pageHelp: Record<string, string> = {
   "/rate": "helpRate",
   "/ssl": "helpSsl",
   "/config": "helpConfig",
+  "/logs": "helpLogs",
   "/users": "helpUsers",
 };
 
@@ -183,6 +186,7 @@ export default function App() {
                   <NavLink to="/rate">{t("rateLimits")}</NavLink>
                   <NavLink to="/ssl">{t("ssl")}</NavLink>
                   <NavLink to="/config">{t("config")}</NavLink>
+                  <NavLink to="/logs">{t("logs")}</NavLink>
                   {user.role === "admin" && <NavLink to="/users">{t("users")}</NavLink>}
                 </nav>
                 <div className="sidebar-foot">
@@ -253,6 +257,7 @@ export default function App() {
                     <Route path="/rate" element={<RatePage />} />
                     <Route path="/ssl" element={<SSLPage />} />
                     <Route path="/config" element={<ConfigPage />} />
+                    <Route path="/logs" element={<LogsPage />} />
                     <Route path="/users" element={<UsersPage currentUser={user} />} />
                   </Routes>
                 </main>

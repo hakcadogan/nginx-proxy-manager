@@ -145,7 +145,9 @@ Host gövdesi (REQ-PROXY-013): `hsts_max_age` (0\|1–12 ay saniye değerleri), 
 | Method | Path | Aşama | REQ |
 |--------|------|-------|-----|
 | GET | `/audit-logs` | P01 | REQ-API-010 |
-| GET | `/logs/access` | P01 | REQ-OBS-002 |
+| GET | `/logs` | P01 | REQ-OBS-002 | `data/logs` altındaki `*.log` / `*.log.N` listesi (`?category=`) |
+| GET | `/logs/tail` | P01 | REQ-OBS-002 | `?path=&lines=&q=` — son satırlar; secret redact; path traversal yok |
+| GET | `/logs/access` | P01 | REQ-OBS-002 | `/logs` ile aynı (legacy alias) |
 | GET | `/security-events` | P05 | REQ-OBS-003 |
 | POST | `/backup` | P06 | REQ-API-014 |
 | POST | `/restore` | P06 | REQ-API-014 |

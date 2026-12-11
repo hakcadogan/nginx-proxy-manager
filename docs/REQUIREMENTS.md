@@ -312,7 +312,7 @@ Bu belge proje kapsamının **tek kaynağıdır**. Her gereksinimin benzersiz ID
 | ID | Açıklama | Aşama | Modül | Bağımlılık | Durum | Kabul kriteri | Doğrulama testi |
 |----|----------|-------|-------|------------|-------|---------------|-----------------|
 | REQ-OBS-001 | Metrik endpoint (Prometheus format) | P06 | obs | REQ-API-001 | VERIFIED | Scrape başarılı | Prom tool test |
-| REQ-OBS-002 | Erişim logları toplama / görüntüleme | P01 | obs | REQ-PROXY-009 | VERIFIED | Host volume `data/logs/nginx` + `proxy_host/` + `proxy_host_error/` | Persistence smoke |
+| REQ-OBS-002 | Erişim logları toplama / görüntüleme | P01 | obs | REQ-PROXY-009 | IMPLEMENTED | Host volume `data/logs/*`; panel `/logs` liste+tail; audit sekmesi | Unit + API smoke |
 | REQ-OBS-003 | Güvenlik olayları (WAF/IDS) birleşik görünüm | P05 | obs | REQ-WAF-009, REQ-IDS-009 | VERIFIED | Kaynak etiketli olaylar | API test |
 | REQ-OBS-004 | Yedekleme (DB + conf + certs meta) | P06 | obs | REQ-DATA-007 | VERIFIED | Backup artifact üretilir | Backup test |
 | REQ-OBS-005 | Geri yükleme | P06 | obs | REQ-OBS-004 | IMPLEMENTED | Settings restore + pg_dump runbook; full host rehydrate manuel | Restore E2E |

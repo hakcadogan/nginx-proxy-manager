@@ -520,6 +520,26 @@ button.icon-btn.is-spinning svg {
 .table tbody tr.row-active { background: var(--accent-soft); }
 .table tbody tr:last-child td { border-bottom: none; }
 
+.log-tail {
+  margin: 0;
+  max-height: min(62vh, 560px);
+  overflow: auto;
+  padding: 0.85rem 1rem;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.78rem;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  word-break: break-word;
+  color: var(--text);
+}
+.log-tail--full {
+  max-height: min(70vh, 720px);
+  min-height: 18rem;
+}
+
 textarea {
   width: 100%;
   resize: vertical;

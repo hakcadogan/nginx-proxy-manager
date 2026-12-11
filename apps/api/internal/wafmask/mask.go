@@ -14,8 +14,8 @@ var (
 	jwtLike = regexp.MustCompile(`\b[A-Za-z0-9_-]*[A-Za-z][A-Za-z0-9_-]*\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b`)
 )
 
-// Mask redacts secrets from WAF event payloads (REQ-WAF-010).
-func Mask(s string) string {
+// Redact secrets without truncating (file log tails — REQ-OBS-002).
+func Redact(s string) string {
 	if s == "" {
 		return s
 	}
@@ -24,7 +24,12 @@ func Mask(s string) string {
 	out = basicAuth.ReplaceAllString(out, "${1}***")
 	out = creditCard.ReplaceAllString(out, "***")
 	out = jwtLike.ReplaceAllString(out, "***")
-	// Truncate oversized payloads
+	return out
+}
+
+// Mask redacts secrets from WAF event payloads (REQ-WAF-010).
+func Mask(s string) string {
+	out := Redact(s)
 	if len(out) > 512 {
 		out = out[:512] + "…"
 	}
