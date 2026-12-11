@@ -124,4 +124,5 @@ Kodlamaya geçiş: **kullanıcı onayı sonrası** ve yalnızca aktif aşama.
 | 2026-10-23 | REQ-IDS-019: IDS enforcement active/passive (panel toggle; passive skips nginx deny) |
 | 2026-10-23 | REQ-WAF-007/UI-007: WAF sekmeli UI + CRS katalog listesi aktif/pasif (SecRuleRemoveById) |
 | 2026-10-23 | REQ-PROXY-022: varsayılan 403/404/429/5xx HTML error pages (`data/nginx/error_pages/`) |
+| 2026-12-11 | REQ-PROXY-022: HTTPS `default_server` + `/nsp-error/` `modsecurity off` (WAF/nginx 403 aynı HTML) |
 | 2026-10-23 | REQ-LB-008: elle disable (`admin_disabled`) health probe ile geri açılmaz |

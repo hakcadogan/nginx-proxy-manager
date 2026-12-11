@@ -350,6 +350,7 @@ type FWRule struct {
 	Interface     string     `json:"interface"`
 	Comment       string     `json:"comment"`
 	ImportedRaw   string     `json:"imported_raw,omitempty"`
+	Protected     bool       `json:"protected,omitempty"` // not stored; nsp-firewall-agent cannot be deleted
 	CreatedAt     time.Time  `json:"created_at"`
 	UpdatedAt     time.Time  `json:"updated_at"`
 }

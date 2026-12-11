@@ -70,7 +70,7 @@ Bu belge proje kapsamının **tek kaynağıdır**. Her gereksinimin benzersiz ID
 | REQ-PROXY-019 | Güvenilir proxy listesi + real_ip (gerçek istemci IP) | P06 | proxy | REQ-CFG-001 | VERIFIED | set_real_ip_from + real_ip_header | Config unit + settings API smoke |
 | REQ-PROXY-020 | Proxy host upstream bağlantı testi (TCP probe) | P06 | proxy | REQ-PROXY-001 | VERIFIED | POST /hosts/{id}/probe | API smoke |
 | REQ-PROXY-021 | NPM tarzı named custom includes (`data/nginx/custom/`) | P06 | proxy | REQ-CFG-008, REQ-CFG-002 | VERIFIED | Allowlist dosya adları; UI editör yok; `nginx -t` + rollback | Config unit |
-| REQ-PROXY-022 | Varsayılan HTML hata sayfaları (403/404/429/5xx) | P06 | proxy | REQ-CFG-001 | IMPLEMENTED | `error_page` + `data/nginx/error_pages/`; upstream için `proxy_intercept_errors` | Config unit + apply smoke |
+| REQ-PROXY-022 | Varsayılan HTML hata sayfaları (403/404/429/5xx) | P06 | proxy | REQ-CFG-001 | IMPLEMENTED | `error_page` + `data/nginx/error_pages/`; HTTP+HTTPS `default_server`; `/nsp-error/` içinde `modsecurity off`; upstream için `proxy_intercept_errors` | Config unit + HTTPS 403 smoke |
 | REQ-PROXY-023 | Named access list CRUD (NPM tarzı) | P06 | proxy | REQ-DATA-001 | IMPLEMENTED | Liste + IP/CIDR allow/deny satırları | API + unit |
 | REQ-PROXY-024 | Access list eşleşme kaynağı (client / peer) | P06 | proxy | REQ-PROXY-023, REQ-PROXY-019 | IMPLEMENTED | `client`=$remote_addr; `peer`=$realip_remote_addr + geo; Cloudflare preset | Config unit |
 | REQ-PROXY-025 | Access list’i proxy host’a atama | P06 | proxy | REQ-PROXY-023, REQ-CFG-001 | IMPLEMENTED | Host’ta `access_list_id`; conf’te 403 | Config unit + apply |

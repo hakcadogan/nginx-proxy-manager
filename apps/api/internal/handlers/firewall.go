@@ -412,6 +412,9 @@ func (h *FirewallHandler) ListRules(w http.ResponseWriter, r *http.Request) {
 	if items == nil {
 		items = []models.FWRule{}
 	}
+	for i := range items {
+		items[i].Protected = isProtectedFWRuleName(items[i].Name)
+	}
 	WriteJSON(w, http.StatusOK, map[string]any{"items": items})
 }
 
@@ -440,12 +443,22 @@ func (h *FirewallHandler) UpdateRule(w http.ResponseWriter, r *http.Request) {
 		WriteError(w, http.StatusBadRequest, "validation_failed", "invalid id")
 		return
 	}
+	existing, err := h.Store.GetFWRule(r.Context(), id)
+	if err == db.ErrNotFound {
+		WriteError(w, http.StatusNotFound, "not_found", "not found")
+		return
+	}
+	if err != nil {
+		WriteError(w, http.StatusInternalServerError, "internal", "load failed")
+		return
+	}
 	var body models.FWRule
 	if err := DecodeJSON(r, &body); err != nil {
 		WriteError(w, http.StatusBadRequest, "validation_failed", "invalid json")
 		return
 	}
 	body.ID = id
+	lockProtectedFWRule(&existing, &body)
 	if err := normalizeFWRule(&body); err != nil {
 		WriteError(w, http.StatusBadRequest, "validation_failed", err.Error())
 		return
@@ -459,6 +472,7 @@ func (h *FirewallHandler) UpdateRule(w http.ResponseWriter, r *http.Request) {
 		WriteError(w, http.StatusBadRequest, "validation_failed", err.Error())
 		return
 	}
+	updated.Protected = isProtectedFWRuleName(updated.Name)
 	writeAudit(h.Store, r, "firewall.rule.update", "fw_rule", id.String(), nil)
 	WriteJSON(w, http.StatusOK, updated)
 }
@@ -467,6 +481,19 @@ func (h *FirewallHandler) DeleteRule(w http.ResponseWriter, r *http.Request) {
 	id, err := uuid.Parse(r.PathValue("id"))
 	if err != nil {
 		WriteError(w, http.StatusBadRequest, "validation_failed", "invalid id")
+		return
+	}
+	existing, err := h.Store.GetFWRule(r.Context(), id)
+	if err == db.ErrNotFound {
+		WriteError(w, http.StatusNotFound, "not_found", "not found")
+		return
+	}
+	if err != nil {
+		WriteError(w, http.StatusInternalServerError, "internal", "load failed")
+		return
+	}
+	if isProtectedFWRuleName(existing.Name) {
+		WriteError(w, http.StatusConflict, "protected", "nsp-firewall-agent rule cannot be deleted (API↔agent)")
 		return
 	}
 	if err := h.Store.DeleteFWRule(r.Context(), id); err == db.ErrNotFound {

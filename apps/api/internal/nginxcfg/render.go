@@ -146,7 +146,7 @@ http {
         location / {
             return 444;
         }
-    }
+{{.ErrorPages}}{{.CustomServerDead}}    }
 
     # Per-host proxy servers (NPM-style proxy_host/)
     include {{.ProxyHostInclude}};

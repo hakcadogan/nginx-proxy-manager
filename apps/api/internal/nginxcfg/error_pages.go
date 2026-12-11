@@ -29,6 +29,7 @@ func ErrorPagesSnippetOpts(indent string, retryAfterSeconds int) string {
 		b += indent + "error_page 429 =429 @nsp_rl_429;\n"
 		b += indent + "location @nsp_rl_429 {\n"
 		b += indent + "    internal;\n"
+		b += indent + "    modsecurity off;\n"
 		b += indent + "    default_type text/html;\n"
 		b += indent + "    charset utf-8;\n"
 		b += indent + "    add_header Retry-After " + strconv.Itoa(sec) + " always;\n"
@@ -45,6 +46,8 @@ func ErrorPagesSnippetOpts(indent string, retryAfterSeconds int) string {
 	b += indent + "location ^~ " + ErrorPagesURIPrefix + " {\n"
 	b += indent + "    alias " + dir + "/;\n"
 	b += indent + "    internal;\n"
+	// Avoid ModSecurity re-processing the HTML body after deny/error_page (REQ-PROXY-022).
+	b += indent + "    modsecurity off;\n"
 	b += indent + "    default_type text/html;\n"
 	b += indent + "    charset utf-8;\n"
 	b += indent + "}\n"

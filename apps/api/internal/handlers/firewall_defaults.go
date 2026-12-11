@@ -10,8 +10,14 @@ import (
 
 const (
 	settingFWDefaultsSeeded = "fw_platform_defaults_seeded"
-	fwDefaultsSeedVersion   = "v2" // v2: + nsp-firewall-agent 8092
+	fwDefaultsSeedVersion   = "v3" // v3: agent rule default source 172.16.0.0/12
+	fwProtectedAgentRule    = "nsp-firewall-agent"
 )
+
+// isProtectedFWRule — silinemez; API↔agent kopmasın (kaynak CIDR düzenlenebilir).
+func isProtectedFWRuleName(name string) bool {
+	return strings.TrimSpace(name) == fwProtectedAgentRule
+}
 
 // platformFWDefaultRules — NSP compose kenar portları (REQ-OPS-010 / REQ-FW-005).
 // docker_publish / input drop sonrası bu accept’ler olmadan kenar ve agent erişimi kapanır.
@@ -47,10 +53,10 @@ func platformFWDefaultRules(panelPort string) []models.FWRule {
 			Comment: "NSP default: API (only if host-published)",
 		},
 		{
-			Name: "nsp-firewall-agent", Enabled: true, Priority: 50,
+			Name: fwProtectedAgentRule, Enabled: true, Priority: 50,
 			Action: "accept", Direction: "in", Protocol: "tcp",
-			SourceKind: "any", DestKind: "any", PortKind: "port", PortValue: "8092",
-			Comment: "NSP default: firewall-agent (API via host-gateway; do not publish)",
+			SourceKind: "cidr", SourceValue: "172.16.0.0/12", DestKind: "any", PortKind: "port", PortValue: "8092",
+			Comment: "Agent (Docker) — protected; edit source CIDR only; do not publish 8092",
 		},
 	}
 }
@@ -114,4 +120,26 @@ func (h *FirewallHandler) ensurePlatformDefaults(ctx context.Context) int {
 	}
 	_ = h.Store.SetSetting(ctx, settingFWDefaultsSeeded, fwDefaultsSeedVersion)
 	return n
+}
+
+// lockProtectedFWRule keeps agent reachability fields fixed; source CIDR remains editable.
+func lockProtectedFWRule(existing, body *models.FWRule) {
+	if existing == nil || body == nil || !isProtectedFWRuleName(existing.Name) {
+		return
+	}
+	body.Name = fwProtectedAgentRule
+	body.Enabled = true
+	body.Action = "accept"
+	body.Direction = "in"
+	body.Protocol = "tcp"
+	body.PortKind = "port"
+	body.PortValue = "8092"
+	body.PortGroupID = nil
+	if body.SourceKind == "" {
+		body.SourceKind = "cidr"
+	}
+	if body.SourceKind == "any" {
+		body.SourceValue = ""
+		body.SourceGroupID = nil
+	}
 }

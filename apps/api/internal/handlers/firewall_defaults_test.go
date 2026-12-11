@@ -23,12 +23,33 @@ func TestPlatformFWDefaultRules(t *testing.T) {
 			t.Fatalf("%d: %+v want %s/%s", i, rules[i], w.name, w.port)
 		}
 	}
-	// Invalid / colliding panel port falls back.
+	agent := rules[4]
+	if agent.SourceKind != "cidr" || agent.SourceValue != "172.16.0.0/12" {
+		t.Fatalf("agent default source: %+v", agent)
+	}
+	if !isProtectedFWRuleName(agent.Name) {
+		t.Fatal("agent rule must be protected")
+	}
 	if platformFWDefaultRules("80")[2].PortValue != "18080" {
 		t.Fatal("panel must not collide with 80")
 	}
 	if platformFWDefaultRules(" 9090 ")[2].PortValue != "9090" {
 		t.Fatal("custom WEB_PORT")
+	}
+}
+
+func TestLockProtectedFWRule(t *testing.T) {
+	existing := models.FWRule{Name: fwProtectedAgentRule, Enabled: true}
+	body := models.FWRule{
+		Name: "hacked", Enabled: false, Action: "drop", Direction: "out", Protocol: "udp",
+		SourceKind: "cidr", SourceValue: "10.0.0.0/8", PortKind: "port", PortValue: "1",
+	}
+	lockProtectedFWRule(&existing, &body)
+	if body.Name != fwProtectedAgentRule || !body.Enabled || body.Action != "accept" || body.Direction != "in" || body.Protocol != "tcp" || body.PortValue != "8092" {
+		t.Fatalf("locked fields broken: %+v", body)
+	}
+	if body.SourceValue != "10.0.0.0/8" {
+		t.Fatalf("source must stay editable: %+v", body)
 	}
 }
 

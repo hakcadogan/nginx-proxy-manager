@@ -36,6 +36,7 @@ type FWRule = {
   interface: string;
   comment: string;
   imported_raw?: string;
+  protected?: boolean;
 };
 
 type Tab = "rules" | "ip" | "ports";
@@ -546,6 +547,9 @@ export default function FirewallPage() {
           <section className="panel stack">
             <h2 style={{ margin: 0 }}>{editingRuleId ? t("fwEditRule") : t("fwAddRule")}</h2>
             {editingRuleId && <p className="field-hint">{t("fwEditingRuleHint")}</p>}
+            {editingRuleId && rules.find((x) => x.id === editingRuleId)?.protected && (
+              <p className="field-hint">{t("fwProtectedAgentHint")}</p>
+            )}
             <form className="stack" onSubmit={(e) => void saveRule(e)}>
               <div>
                 <label htmlFor="rn">{t("name")}</label>
@@ -740,9 +744,16 @@ export default function FirewallPage() {
                           <button type="button" className="ghost" onClick={() => startEditRule(r)}>
                             {t("edit")}
                           </button>
-                          <button type="button" className="ghost" onClick={() => void deleteRule(r.id)}>
-                            {t("delete")}
-                          </button>
+                          {!r.protected && (
+                            <button type="button" className="ghost" onClick={() => void deleteRule(r.id)}>
+                              {t("delete")}
+                            </button>
+                          )}
+                          {r.protected && (
+                            <span className="muted" title={t("fwProtectedAgentHint")}>
+                              {t("fwProtected")}
+                            </span>
+                          )}
                         </div>
                       </td>
                     </tr>

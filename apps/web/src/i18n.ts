@@ -597,6 +597,9 @@ const resources = {
       fwAddRule: "Kural ekle",
       fwEditRule: "Kuralı düzenle",
       fwEditingRuleHint: "Seçili kural düzenleniyor. İptal ile yeni eklemeye dönebilirsiniz.",
+      fwProtected: "Korumalı",
+      fwProtectedAgentHint:
+        "Agent (Docker) kuralı silinemez. Kaynak CIDR düzenlenebilir (ör. 172.16.0.0/12); port 8092 ve accept sabit kalır.",
       fwMoveUp: "Yukarı taşı",
       fwMoveDown: "Aşağı taşı",
       fwRuleOrderHint: "Sıra önceliğe göredir; ↑↓ komşularla öncelik değiştirir. Host’a yazmak için Uygula gerekir.",
@@ -1273,6 +1276,9 @@ const resources = {
       fwAddRule: "Add rule",
       fwEditRule: "Edit rule",
       fwEditingRuleHint: "Editing the selected rule. Cancel returns to create mode.",
+      fwProtected: "Protected",
+      fwProtectedAgentHint:
+        "Agent (Docker) rule cannot be deleted. Source CIDR is editable (e.g. 172.16.0.0/12); port 8092 and accept stay fixed.",
       fwMoveUp: "Move up",
       fwMoveDown: "Move down",
       fwRuleOrderHint: "Order follows priority; ↑↓ swaps priority with a neighbor. Apply to write to the host.",
