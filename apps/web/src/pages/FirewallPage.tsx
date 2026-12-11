@@ -459,18 +459,53 @@ export default function FirewallPage() {
             {t("rollback")}
           </button>
         </div>
-        <div className="row" style={{ flexWrap: "wrap", gap: "0.5rem" }}>
-          <button type="button" className="secondary" onClick={() => void lifecycle("stop")}>
-            {t("fwStop")}
+        <div className="action-icons" role="group" aria-label={t("fwLifecycleGroup")}>
+          <button
+            type="button"
+            className="icon-btn secondary"
+            title={t("fwStop")}
+            aria-label={t("fwStop")}
+            onClick={() => void lifecycle("stop")}
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <rect x="6" y="6" width="12" height="12" rx="1" />
+            </svg>
           </button>
-          <button type="button" className="secondary" onClick={() => void lifecycle("start")}>
-            {t("fwStart")}
+          <button
+            type="button"
+            className="icon-btn secondary"
+            title={t("fwStart")}
+            aria-label={t("fwStart")}
+            onClick={() => void lifecycle("start")}
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M8 5v14l11-7Z" />
+            </svg>
           </button>
-          <button type="button" className="secondary" onClick={() => void lifecycle("restart")}>
-            {t("fwRestart")}
+          <button
+            type="button"
+            className="icon-btn secondary"
+            title={t("fwRestart")}
+            aria-label={t("fwRestart")}
+            onClick={() => void lifecycle("restart")}
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M3 12a9 9 0 1 0 3-6.7" />
+              <path d="M3 4v5h5" />
+              <path d="M12 8v4l3 2" />
+            </svg>
           </button>
-          <button type="button" className="secondary" onClick={() => void lifecycle("reload")}>
-            {t("fwReload")}
+          <button
+            type="button"
+            className="icon-btn secondary"
+            title={t("fwReload")}
+            aria-label={t("fwReload")}
+            onClick={() => void lifecycle("reload")}
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+              <path d="M21 3v6h-6" />
+            </svg>
           </button>
         </div>
         <p className="field-hint">{t("fwImportHint")}</p>
