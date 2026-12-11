@@ -67,7 +67,7 @@ Compose `api` servisi `host.docker.internal:host-gateway` ile host’a erişir.
 ## Uyarılar
 
 - Apply yalnızca `inet nsp` tablosunu yönetir (Docker kurallarını flush etmez).
-- **Docker yayınlanan portlar:** `0.0.0.0:port` DNAT sonrası `forward` yolundan gider; host `input` kuralları onları görmez. Agent `docker_publish` zincirini (`forward` hook **priority -10**, Docker’dan önce) yazar: köprü içi + konteyner çıkışı serbest; dışarıdan köprüye giden yeni bağlantılara **aynı `in` kuralları** uygulanır, eşleşmezse `drop`. Hosttaki diğer compose yığınlarının publish portları da bu politikaya girer. Panelde `80`/`443` (ve ihtiyaç duyulan diğer publish portlar) için `in` accept gerekir.
+- **Docker yayınlanan portlar:** `0.0.0.0:port` DNAT sonrası `forward` yolundan gider; host `input` kuralları onları görmez. Apply iki katman yazar: (1) nft `docker_publish` (`forward` priority **-10**, port eşlemesi `ct original proto-dst` = host publish portu), (2) iptables **`DOCKER-USER`** (Docker’ın `ip filter` ACCEPT’inden önce; `--ctorigdstport`). Köprü içi + konteyner çıkışı serbest; eşleşmeyen publish `drop`. Panelde `80`/`443` vb. için `in` accept gerekir. **`nsp_active=false` iken hiçbiri yazılmaz** — panelden **Uygula** şart.
 - Geç `forward` zinciri **policy accept** kalır (compose bridge kırılmasın).
 - Agent varsayılanı `0.0.0.0:8092` (container erişimi için); **8092’yi internete publish etmeyin** (host listener → `input`).
 - Eski agent sürümü forward `policy drop` ile Docker’ı kırabilirdi veya publish portları hiç filtrelemezdi; güncelleyin: `sudo ./deploy/firewall-agent/install.sh` sonra panelden **Uygula**.

@@ -560,6 +560,8 @@ const resources = {
       fwNotConfigured: "Agent yapılandırılmadı (FIREWALL_AGENT_URL/TOKEN)",
       fwNspOn: "NSP politika açık",
       fwNspOff: "NSP politika kapalı",
+      fwNspInactiveHint:
+        "NSP tablosu host’ta yok — panel kuralları henüz uygulanmadı. Docker 0.0.0.0 yayınları bu yüzden açık kalır. Yönetim CIDR + SSH kabul kuralı ile Uygula’ya basın.",
       fwStop: "Durdur",
       fwStart: "Başlat",
       fwRestart: "Yeniden başlat",
@@ -1229,6 +1231,8 @@ const resources = {
       fwNotConfigured: "Agent not configured (FIREWALL_AGENT_URL/TOKEN)",
       fwNspOn: "NSP policy on",
       fwNspOff: "NSP policy off",
+      fwNspInactiveHint:
+        "NSP table is not on the host — panel rules are not applied yet. Docker 0.0.0.0 publishes stay open. Set management CIDR + SSH accept, then Apply.",
       fwStop: "Stop",
       fwStart: "Start",
       fwRestart: "Restart",

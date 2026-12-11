@@ -1,6 +1,9 @@
 package main
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestParseNftSkipsDockerAndKeepsHostRules(t *testing.T) {
 	raw := `
@@ -208,6 +211,12 @@ func TestRenderNftDockerPublishMirrorsInbound(t *testing.T) {
 	if countSub(s, "203.0.113.10/32") < 2 {
 		t.Fatal("inbound rule should mirror onto docker_publish:", s)
 	}
+	if !contains(s, "ct original proto-dst 443") {
+		t.Fatal("publish path must match host port pre-DNAT:", s)
+	}
+	if !contains(s, "tcp dport 443") {
+		t.Fatal("input path must still use tcp dport:", s)
+	}
 	if !contains(s, "198.51.100.0/24") {
 		t.Fatal("explicit forward rule missing:", s)
 	}
@@ -221,11 +230,25 @@ func TestRenderIptablesDockerUser(t *testing.T) {
 	if !containsAll(s, ":DOCKER-USER", "-A DOCKER-USER -i docker0 -j RETURN", "-A DOCKER-USER -j DROP") {
 		t.Fatal(s)
 	}
-	if !contains(s, "-A DOCKER-USER -p tcp -s 10.0.0.0/8 --dport 443 -j ACCEPT") {
-		t.Fatal("mirrored inbound missing:", s)
+	if !contains(s, "-A DOCKER-USER -p tcp -s 10.0.0.0/8 -m conntrack --ctorigdstport 443 -j ACCEPT") {
+		t.Fatal("mirrored inbound missing ctorigdstport:", s)
 	}
 	if !contains(s, "-A INPUT -p tcp -s 10.0.0.0/8 --dport 443 -j ACCEPT") {
 		t.Fatal("input rule missing:", s)
+	}
+}
+
+func TestDockerUserRuleArgsUsesOrigDstPort(t *testing.T) {
+	args := dockerUserRuleArgs(rule{
+		Action: "accept", Direction: "in", Protocol: "tcp",
+		Source: "*", Destination: "*", DPort: "8190",
+	})
+	joined := strings.Join(args, " ")
+	if !contains(joined, "--ctorigdstport 8190") {
+		t.Fatal(joined)
+	}
+	if contains(joined, "--dport") {
+		t.Fatal("DOCKER-USER must not use post-DNAT --dport:", joined)
 	}
 }
 

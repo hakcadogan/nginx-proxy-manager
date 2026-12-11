@@ -423,6 +423,11 @@ export default function FirewallPage() {
             </pre>
           </div>
         )}
+        {status && status.configured && status.reachable !== false && !status.nsp_active && (
+          <div className="callout warn">
+            <p style={{ margin: 0 }}>{t("fwNspInactiveHint")}</p>
+          </div>
+        )}
         <div className="row" style={{ flexWrap: "wrap", gap: "0.65rem", alignItems: "flex-end" }}>
           <div style={{ flex: 1, minWidth: "12rem" }}>
             <label htmlFor="mgmt">{t("fwMgmtCIDRs")}</label>

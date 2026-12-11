@@ -855,11 +855,13 @@ func stopNSP(backend string) error {
 	switch backend {
 	case "nftables", "none", "ufw":
 		_ = exec.Command("nft", "delete", "table", "inet", "nsp").Run()
+		clearDockerUserPublish()
 		return nil
 	case "iptables":
 		// Full filter replace is unsafe with Docker; stop = attempt to remove NSP markers if present.
 		_ = exec.Command("iptables", "-F", "NSP").Run()
 		_ = exec.Command("iptables", "-X", "NSP").Run()
+		clearDockerUserPublish()
 		return nil
 	case "firewalld":
 		return fmt.Errorf("%s stop of NSP policy not supported; use nftables backend", backend)
@@ -888,12 +890,89 @@ func applyRules(backend string, rules []rule) error {
 	case "nftables", "none", "ufw":
 		// Replace filter table used by NSP; flush only inet nsp table then load.
 		_ = exec.Command("nft", "delete", "table", "inet", "nsp").Run()
-		return runCmd("nft", "-f", path)
+		if err := runCmd("nft", "-f", path); err != nil {
+			return err
+		}
+		// Docker's ACCEPT lives in iptables-nft `ip filter`; DOCKER-USER is the reliable gate.
+		if err := syncDockerUserPublish(rules); err != nil {
+			return fmt.Errorf("nft ok but DOCKER-USER sync failed: %w", err)
+		}
+		return nil
 	case "iptables":
-		return runCmd("iptables-restore", path)
+		if err := runCmd("iptables-restore", path); err != nil {
+			return err
+		}
+		return syncDockerUserPublish(rules)
 	default:
 		return fmt.Errorf("unsupported backend")
 	}
+}
+
+// syncDockerUserPublish installs publish-port filters in Docker's DOCKER-USER chain.
+// After DNAT, tcp dport is the container port; --ctorigdstport matches the host publish port.
+func syncDockerUserPublish(rules []rule) error {
+	if _, err := exec.LookPath("iptables"); err != nil {
+		return nil
+	}
+	_ = exec.Command("iptables", "-t", "filter", "-N", "DOCKER-USER").Run()
+	if err := runCmd("iptables", "-t", "filter", "-F", "DOCKER-USER"); err != nil {
+		return err
+	}
+	base := [][]string{
+		{"-A", "DOCKER-USER", "-m", "conntrack", "--ctstate", "ESTABLISHED,RELATED", "-j", "RETURN"},
+		{"-A", "DOCKER-USER", "-i", "docker0", "-j", "RETURN"},
+		{"-A", "DOCKER-USER", "-i", "docker+", "-j", "RETURN"},
+		{"-A", "DOCKER-USER", "-i", "br-+", "-j", "RETURN"},
+		{"-A", "DOCKER-USER", "-i", "veth+", "-j", "RETURN"},
+	}
+	for _, a := range base {
+		if err := runCmd("iptables", append([]string{"-t", "filter"}, a...)...); err != nil {
+			return err
+		}
+	}
+	for _, r := range rules {
+		if r.Direction == "out" {
+			continue
+		}
+		args := dockerUserRuleArgs(r)
+		if err := runCmd("iptables", args...); err != nil {
+			return err
+		}
+	}
+	return runCmd("iptables", "-t", "filter", "-A", "DOCKER-USER", "-j", "DROP")
+}
+
+func clearDockerUserPublish() {
+	if _, err := exec.LookPath("iptables"); err != nil {
+		return
+	}
+	_ = exec.Command("iptables", "-t", "filter", "-F", "DOCKER-USER").Run()
+}
+
+func dockerUserRuleArgs(r rule) []string {
+	args := []string{"-t", "filter", "-A", "DOCKER-USER"}
+	if r.Interface != "" {
+		args = append(args, "-i", r.Interface)
+	}
+	proto := normAny(r.Protocol)
+	if proto != "*" {
+		args = append(args, "-p", proto)
+	}
+	src := normAny(r.Source)
+	if src != "*" {
+		args = append(args, "-s", src)
+	}
+	dst := normAny(r.Destination)
+	if dst != "*" {
+		args = append(args, "-d", dst)
+	}
+	dp := normAny(r.DPort)
+	if dp != "*" && (proto == "tcp" || proto == "udp" || proto == "*") {
+		port := strings.ReplaceAll(dp, "-", ":")
+		args = append(args, "-m", "conntrack", "--ctorigdstport", port)
+	}
+	args = append(args, "-j", strings.ToUpper(r.Action))
+	return args
 }
 
 func renderNft(rules []rule) string {
@@ -926,9 +1005,8 @@ func renderNft(rules []rule) string {
 	}
 	b.WriteString("  }\n")
 	// Early forward (priority -10): run BEFORE Docker/iptables-nft (priority 0).
-	// Published container ports are DNAT'd then forwarded — input rules never see them.
-	// Mirror direction=in here so the same allow/deny set covers host listeners AND
-	// any compose stack's 0.0.0.0 publishes. Bridge-internal + container egress stay open.
+	// Published ports are DNAT'd — match host port via ct original proto-dst (not tcp dport).
+	// applyRules also syncs iptables DOCKER-USER (iptables-nft path Docker actually uses).
 	// Chain name contains "docker" so import skips mirrored copies (nftSkipChain).
 	b.WriteString("  chain docker_publish {\n")
 	b.WriteString("    type filter hook forward priority -10; policy accept;\n")
@@ -940,7 +1018,7 @@ func renderNft(rules []rule) string {
 			continue
 		}
 		b.WriteString("    ")
-		b.WriteString(nftExpr(r))
+		b.WriteString(nftExprMode(r, true))
 		b.WriteByte('\n')
 	}
 	for _, r := range rules {
@@ -948,7 +1026,7 @@ func renderNft(rules []rule) string {
 			continue
 		}
 		b.WriteString("    ")
-		b.WriteString(nftExpr(r))
+		b.WriteString(nftExprMode(r, true))
 		b.WriteByte('\n')
 	}
 	b.WriteString("    drop\n")
@@ -963,6 +1041,10 @@ func renderNft(rules []rule) string {
 }
 
 func nftExpr(r rule) string {
+	return nftExprMode(r, false)
+}
+
+func nftExprMode(r rule, publish bool) string {
 	var parts []string
 	if r.Interface != "" {
 		parts = append(parts, "iifname "+quoteIdent(r.Interface))
@@ -980,8 +1062,14 @@ func nftExpr(r rule) string {
 		parts = append(parts, "ip daddr "+dst)
 	}
 	dp := normAny(r.DPort)
-	if dp != "*" && (proto == "tcp" || proto == "udp") {
-		parts = append(parts, proto+" dport "+nftPort(dp))
+	if dp != "*" {
+		switch {
+		case publish:
+			// Host publish port (pre-DNAT). Works when host:container ports differ.
+			parts = append(parts, "ct original proto-dst "+nftPort(dp))
+		case proto == "tcp" || proto == "udp":
+			parts = append(parts, proto+" dport "+nftPort(dp))
+		}
 	}
 	parts = append(parts, r.Action)
 	if c := strings.TrimSpace(r.Comment); c != "" {
@@ -1042,8 +1130,8 @@ func renderIptables(rules []rule) string {
 			parts = append(parts, "-d", dst)
 		}
 		dp := normAny(r.DPort)
-		if dp != "*" && (proto == "tcp" || proto == "udp") {
-			parts = append(parts, "--dport", dp)
+		if dp != "*" && (proto == "tcp" || proto == "udp" || proto == "*") {
+			parts = append(parts, "-m", "conntrack", "--ctorigdstport", strings.ReplaceAll(dp, "-", ":"))
 		}
 		parts = append(parts, "-j", strings.ToUpper(r.Action))
 		b.WriteString(strings.Join(parts, " "))
