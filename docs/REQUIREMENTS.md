@@ -311,7 +311,7 @@ Bu belge proje kapsamının **tek kaynağıdır**. Her gereksinimin benzersiz ID
 | REQ-OPS-007 | Kaynak limitleri (CPU/mem) | P06 | ops | REQ-OPS-001 | VERIFIED | Limit’ler tanımlı | compose config |
 | REQ-OPS-008 | Güncelleme prosedürü (rolling) | P06 | ops | REQ-OPS-001 | VERIFIED | Dokümante + test edilmiş | Upgrade runbook E2E |
 | REQ-OPS-009 | Non-root container’lar (mümkün olduğunca) | P06 | ops | REQ-OPS-001 | VERIFIED | Rootless tercih | Image scan |
-| REQ-OPS-010 | Firewall host agent kurulum / systemd runbook | P07 | ops | REQ-FW-008, REQ-OPS-005 | IMPLEMENTED | `install.sh` + unit + token; Compose `FIREWALL_AGENT_*`; Docker socket yok | Doc + `bash -n` install.sh |
+| REQ-OPS-010 | Firewall host agent kurulum / systemd runbook | P07 | ops | REQ-FW-008, REQ-OPS-005 | IMPLEMENTED | `install.sh` + unit + token; Compose `FIREWALL_AGENT_*`; Docker socket yok | Doc + `bash -n` + `install_test.sh` (`set -u` ilk kurulum) |
 
 ---
 

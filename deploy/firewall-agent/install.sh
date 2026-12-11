@@ -91,20 +91,32 @@ sync_compose_env() {
   done
 }
 
+# Existing token, or empty if none of the files has one.
+# `local token` without "=" stays unset; `set -u` then aborts on first install
+# (no /etc/nsp/firewall-agent.env yet) — REQ-OPS-010.
+resolve_token() {
+  local token="" file="" candidate=""
+  for file in "$@"; do
+    [[ -n "${file}" && -f "${file}" ]] || continue
+    candidate="$(grep -E '^FIREWALL_AGENT_TOKEN=' "${file}" 2>/dev/null | head -1 | cut -d= -f2- || true)"
+    if [[ -n "${candidate}" ]]; then
+      printf '%s' "${candidate}"
+      return 0
+    fi
+  done
+  printf '%s' "${token}"
+}
+
 main() {
   need_root
   command -v systemctl >/dev/null 2>&1 || die "systemd (systemctl) gerekli"
   [[ -f "${UNIT_SRC}" ]] || die "unit dosyası yok: ${UNIT_SRC}"
 
-  local src_bin token
+  local src_bin="" token=""
   src_bin="$(resolve_binary)"
   # Keep existing token when re-running install (avoids API 401 after rotate).
-  if [[ -f "${ENV_DST}" ]]; then
-    token="$(grep -E '^FIREWALL_AGENT_TOKEN=' "${ENV_DST}" 2>/dev/null | head -1 | cut -d= -f2- || true)"
-  fi
-  if [[ -z "${token}" && -f "${REPO_ROOT}/.env" ]]; then
-    token="$(grep -E '^FIREWALL_AGENT_TOKEN=' "${REPO_ROOT}/.env" 2>/dev/null | head -1 | cut -d= -f2- || true)"
-  fi
+  # Always assign: first install has no env file, and `set -u` rejects an unset token.
+  token="$(resolve_token "${ENV_DST}" "${REPO_ROOT}/.env" "${REPO_ROOT}/deploy/.env")"
   if [[ -z "${token}" || ${#token} -lt 32 ]]; then
     token="$(gen_token)"
   else
@@ -160,4 +172,6 @@ Uyarı: ${LISTEN_ADDR} dinleniyor; 8092’yi internete açmayın (yalnız host/D
 EOF
 }
 
-main "$@"
+if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
+  main "$@"
+fi
