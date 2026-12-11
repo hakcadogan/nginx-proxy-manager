@@ -48,6 +48,10 @@ FIREWALL_AGENT_TOKEN=<agent ile aynı>
 
 Compose `api` servisi `host.docker.internal:host-gateway` ile host’a erişir.
 
+## İçe aktarma
+
+**Host’tan içe aktar** sunucudaki filtre kurallarını panele kopyalar. Docker tabloları, nat/masquerade, `established` ve loopback satırları alınmaz. Adres ve port korunur. Panelde elle kaydettiğiniz kurallar silinmez; yalnızca bir önceki içe aktarma yenilenir. Hosta yazmak için **Uygula** gerekir.
+
 ## Yaşam döngüsü (panel / API)
 
 | İşlem | Etki |

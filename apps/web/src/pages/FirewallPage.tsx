@@ -336,6 +336,7 @@ export default function FirewallPage() {
             {t("fwReload")}
           </button>
         </div>
+        <p className="field-hint">{t("fwImportHint")}</p>
         <p className="field-hint">{t("fwApplyHint")}</p>
         <p className="field-hint">{t("fwLifecycleHint")}</p>
       </section>

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"strings"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -291,6 +292,41 @@ func (s *Store) DeleteFWRule(ctx context.Context, id uuid.UUID) error {
 		return ErrNotFound
 	}
 	return nil
+}
+
+func (s *Store) ApplyFWImport(ctx context.Context, deleteIDs []uuid.UUID, add []models.FWRule) error {
+	tx, err := s.Pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+	for _, id := range deleteIDs {
+		if _, err := tx.Exec(ctx, `DELETE FROM fw_rules WHERE id=$1`, id); err != nil {
+			return err
+		}
+	}
+	for _, r := range add {
+		if strings.TrimSpace(r.ImportedRaw) == "" {
+			r.ImportedRaw = "imported"
+		}
+		if _, err := tx.Exec(ctx, `
+			INSERT INTO fw_rules (
+				name, enabled, priority, action, direction, protocol,
+				source_kind, source_value, source_group_id,
+				dest_kind, dest_value, dest_group_id,
+				port_kind, port_value, port_group_id,
+				interface, comment, imported_raw
+			) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)`,
+			r.Name, r.Enabled, r.Priority, r.Action, r.Direction, r.Protocol,
+			r.SourceKind, r.SourceValue, r.SourceGroupID,
+			r.DestKind, r.DestValue, r.DestGroupID,
+			r.PortKind, r.PortValue, r.PortGroupID,
+			r.Interface, r.Comment, r.ImportedRaw,
+		); err != nil {
+			return err
+		}
+	}
+	return tx.Commit(ctx)
 }
 
 func (s *Store) ReplaceFWRules(ctx context.Context, rules []models.FWRule) error {

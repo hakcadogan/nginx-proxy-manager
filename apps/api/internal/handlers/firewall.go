@@ -15,8 +15,8 @@ import (
 
 // FirewallHandler — host firewall desired state + agent apply (REQ-FW-*, REQ-API-016).
 type FirewallHandler struct {
-	Store  *db.Store
-	Agent  *fwagent.Client
+	Store *db.Store
+	Agent *fwagent.Client
 }
 
 func (h *FirewallHandler) Status(w http.ResponseWriter, r *http.Request) {
@@ -64,24 +64,98 @@ func (h *FirewallHandler) ImportLive(w http.ResponseWriter, r *http.Request) {
 		WriteError(w, http.StatusBadGateway, "agent_error", err.Error())
 		return
 	}
-	var rules []models.FWRule
+	var incoming []models.FWRule
 	for i, n := range rr.Rules {
-		rules = append(rules, normalizedToRule(n, i+1))
+		incoming = append(incoming, normalizedToRule(n, i+1))
 	}
-	if err := h.Store.ReplaceFWRules(r.Context(), rules); err != nil {
+	existing, err := h.Store.ListFWRules(r.Context())
+	if err != nil {
 		WriteError(w, http.StatusInternalServerError, "internal", "import failed")
 		return
 	}
-	writeAudit(h.Store, r, "firewall.import", "firewall", rr.Backend, map[string]any{"count": len(rules)})
-	WriteJSON(w, http.StatusOK, map[string]any{"imported": len(rules), "backend": rr.Backend})
+	drop, add := planFirewallImport(existing, incoming)
+	if err := h.Store.ApplyFWImport(r.Context(), drop, add); err != nil {
+		WriteError(w, http.StatusInternalServerError, "internal", "import failed")
+		return
+	}
+	writeAudit(h.Store, r, "firewall.import", "firewall", rr.Backend, map[string]any{"count": len(add), "removed": len(drop)})
+	WriteJSON(w, http.StatusOK, map[string]any{"imported": len(add), "removed": len(drop), "backend": rr.Backend})
+}
+
+// planFirewallImport refreshes a previous import and keeps rules typed in the panel.
+// A live rule that matches a kept rule is not inserted again (REQ-FW-002).
+func planFirewallImport(existing, incoming []models.FWRule) (drop []uuid.UUID, add []models.FWRule) {
+	seen := map[string]struct{}{}
+	maxP := 0
+	for _, r := range existing {
+		if isImportedFWRule(r) {
+			if r.ID != uuid.Nil {
+				drop = append(drop, r.ID)
+			}
+			continue
+		}
+		if r.Priority > maxP {
+			maxP = r.Priority
+		}
+		seen[fwRuleKey(r)] = struct{}{}
+	}
+	n := 0
+	for _, r := range incoming {
+		key := fwRuleKey(r)
+		if _, ok := seen[key]; ok {
+			continue
+		}
+		seen[key] = struct{}{}
+		n++
+		r.Priority = maxP + n*10
+		if strings.TrimSpace(r.ImportedRaw) == "" {
+			r.ImportedRaw = "imported"
+		}
+		add = append(add, r)
+	}
+	return drop, add
+}
+
+func isImportedFWRule(r models.FWRule) bool {
+	return strings.TrimSpace(r.ImportedRaw) != "" || strings.HasPrefix(r.Name, "imported-")
+}
+
+func fwRuleKey(r models.FWRule) string {
+	src, dst, port := "*", "*", "*"
+	if r.SourceKind == "cidr" && strings.TrimSpace(r.SourceValue) != "" {
+		src = strings.TrimSpace(r.SourceValue)
+	}
+	if r.DestKind == "cidr" && strings.TrimSpace(r.DestValue) != "" {
+		dst = strings.TrimSpace(r.DestValue)
+	}
+	if r.PortKind == "port" && strings.TrimSpace(r.PortValue) != "" {
+		port = strings.TrimSpace(r.PortValue)
+	}
+	proto := r.Protocol
+	if proto == "" || proto == "*" {
+		proto = "any"
+	}
+	dir := r.Direction
+	if dir == "" {
+		dir = "in"
+	}
+	return strings.Join([]string{
+		r.Action, dir, proto,
+		r.SourceKind, src, r.DestKind, dst, r.PortKind, port,
+		strings.TrimSpace(r.Interface),
+	}, "|")
 }
 
 func normalizedToRule(n models.FWNormalizedRule, pri int) models.FWRule {
+	raw := strings.TrimSpace(n.Raw)
+	if raw == "" {
+		raw = "imported"
+	}
 	r := models.FWRule{
-		Name: fmt.Sprintf("imported-%d", pri), Enabled: true, Priority: pri * 10,
+		Name: importDisplayName(n, pri), Enabled: true, Priority: pri * 10,
 		Action: n.Action, Direction: n.Direction, Protocol: n.Protocol,
 		SourceKind: "any", DestKind: "any", PortKind: "any",
-		Interface: n.Interface, Comment: n.Comment, ImportedRaw: n.Raw,
+		Interface: n.Interface, Comment: n.Comment, ImportedRaw: raw,
 	}
 	if r.Action == "" {
 		r.Action = "accept"
@@ -102,6 +176,33 @@ func normalizedToRule(n models.FWNormalizedRule, pri int) models.FWRule {
 		r.PortKind, r.PortValue = "port", p
 	}
 	return r
+}
+
+func importDisplayName(n models.FWNormalizedRule, pri int) string {
+	src := strings.TrimSpace(n.Source)
+	if src == "" || src == "*" || src == "any" {
+		src = "*"
+	}
+	port := strings.TrimSpace(n.DPort)
+	if port == "" || port == "*" || port == "any" {
+		port = "*"
+	}
+	proto := n.Protocol
+	if proto == "" || proto == "*" {
+		proto = "any"
+	}
+	dir := n.Direction
+	if dir == "" {
+		dir = "in"
+	}
+	name := fmt.Sprintf("%s %s %s %s", dir, proto, src, port)
+	if len(name) > 80 {
+		name = name[:80]
+	}
+	if strings.TrimSpace(name) == "" {
+		return fmt.Sprintf("host-%d", pri)
+	}
+	return name
 }
 
 func (h *FirewallHandler) ListIPGroups(w http.ResponseWriter, r *http.Request) {

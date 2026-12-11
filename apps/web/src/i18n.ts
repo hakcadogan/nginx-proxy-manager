@@ -595,7 +595,9 @@ const resources = {
       fwMembersHint: "IP veya CIDR; virgül/satır ile.",
       fwPortsHint: "Örn. 80, 443, 8000-8010",
       fwRulesEmpty: "Henüz kural yok — içe aktarın veya ekleyin.",
-      fwImported: "{{count}} kural içe aktarıldı ({{backend}})",
+      fwImportHint:
+        "Host’taki filtre kurallarını okur (adres ve port korunur). Docker, nat ve köprü satırları alınmaz. Panelde elle eklediğiniz kurallar silinmez.",
+      fwImported: "{{count}} host kuralı içe aktarıldı ({{backend}}). Elle eklenen kurallar durur.",
       fwValidated: "Doğrulama başarılı",
       fwApplied: "Uygulandı ({{backend}})",
       fwRolledBack: "Last-good geri yüklendi",
@@ -1253,7 +1255,9 @@ const resources = {
       fwMembersHint: "IPs or CIDRs; comma or newlines.",
       fwPortsHint: "E.g. 80, 443, 8000-8010",
       fwRulesEmpty: "No rules yet — import or add.",
-      fwImported: "Imported {{count}} rules ({{backend}})",
+      fwImportHint:
+        "Reads host filter rules and keeps address and port. Docker, nat, and bridge lines are skipped. Rules you added in the panel stay.",
+      fwImported: "Imported {{count}} host rules ({{backend}}). Rules you added were kept.",
       fwValidated: "Validation OK",
       fwApplied: "Applied ({{backend}})",
       fwRolledBack: "Restored last-good",

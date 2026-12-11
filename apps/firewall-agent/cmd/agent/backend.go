@@ -175,29 +175,343 @@ func listRules(backend string) ([]rule, string, error) {
 
 func parseNftList(raw string) []rule {
 	var rules []rule
+	table, chain, dir := "", "", ""
+	skipTable, skipChain := false, false
+	depth := 0
 	for _, line := range strings.Split(raw, "\n") {
 		t := strings.TrimSpace(line)
-		if t == "" || strings.HasPrefix(t, "table ") || strings.HasPrefix(t, "chain ") || t == "}" {
+		if t == "" {
 			continue
 		}
-		if strings.Contains(t, "accept") || strings.Contains(t, "drop") || strings.Contains(t, "reject") {
-			r := rule{Raw: t, Direction: "in", Protocol: "any", Source: "*", Destination: "*", DPort: "*", Action: "accept"}
-			if strings.Contains(t, " drop") || strings.HasSuffix(t, "drop") {
-				r.Action = "drop"
-			} else if strings.Contains(t, "reject") {
-				r.Action = "reject"
+		if strings.HasPrefix(t, "table ") {
+			table = nftIdent(t)
+			skipTable = nftSkipTable(table)
+			chain, dir = "", ""
+			skipChain = skipTable
+			depth = strings.Count(t, "{") - strings.Count(t, "}")
+			if depth < 0 {
+				depth = 0
 			}
-			if strings.Contains(t, "tcp") {
-				r.Protocol = "tcp"
-			} else if strings.Contains(t, "udp") {
-				r.Protocol = "udp"
-			} else if strings.Contains(t, "icmp") {
-				r.Protocol = "icmp"
-			}
-			rules = append(rules, r)
+			continue
 		}
+		if strings.HasPrefix(t, "chain ") {
+			chain = nftIdent(t)
+			dir = nftChainDirection(chain)
+			skipChain = skipTable || nftSkipChain(chain)
+			depth += strings.Count(t, "{") - strings.Count(t, "}")
+			continue
+		}
+		if strings.HasPrefix(t, "}") || t == "}" {
+			depth -= strings.Count(t, "}")
+			if depth <= 1 {
+				chain, dir = "", ""
+				skipChain = skipTable
+			}
+			if depth <= 0 {
+				table, chain, dir = "", "", ""
+				skipTable, skipChain = false, false
+				depth = 0
+			}
+			continue
+		}
+		if strings.HasPrefix(t, "type ") {
+			hookDir, skipHook := nftHook(t)
+			if skipHook {
+				skipChain = true
+			}
+			if hookDir != "" {
+				dir = hookDir
+			}
+			continue
+		}
+		if skipTable || skipChain || table == "" || chain == "" || dir == "" {
+			continue
+		}
+		rules = append(rules, parseNftRuleLine(t, dir)...)
 	}
 	return rules
+}
+
+func nftIdent(line string) string {
+	f := strings.Fields(strings.TrimSuffix(strings.TrimSpace(line), "{"))
+	if len(f) == 0 {
+		return ""
+	}
+	return strings.Trim(f[len(f)-1], `"`)
+}
+
+func nftSkipTable(name string) bool {
+	switch strings.ToLower(name) {
+	case "nat", "raw", "mangle":
+		return true
+	}
+	return strings.Contains(strings.ToLower(name), "docker")
+}
+
+func nftSkipChain(name string) bool {
+	n := strings.ToLower(name)
+	if n == "" || strings.Contains(n, "docker") || strings.HasPrefix(n, "kube-") || strings.HasPrefix(n, "cali-") || strings.HasPrefix(n, "cni-") {
+		return true
+	}
+	switch {
+	case strings.HasPrefix(n, "ufw-before"), strings.HasPrefix(n, "ufw-after"),
+		strings.HasPrefix(n, "ufw-reject"), strings.HasPrefix(n, "ufw-track"),
+		strings.HasPrefix(n, "ufw-logging"), strings.HasPrefix(n, "ufw-skip"),
+		strings.HasPrefix(n, "ufw-not-local"):
+		return true
+	}
+	return false
+}
+
+func nftChainDirection(name string) string {
+	switch strings.ToLower(name) {
+	case "input", "ufw-user-input", "ufw-user-limit":
+		return "in"
+	case "output", "ufw-user-output":
+		return "out"
+	case "forward", "ufw-user-forward":
+		return "forward"
+	default:
+		return ""
+	}
+}
+
+func nftHook(line string) (dir string, skip bool) {
+	if !strings.Contains(line, "hook ") {
+		return "", false
+	}
+	switch {
+	case strings.Contains(line, "hook input"):
+		return "in", false
+	case strings.Contains(line, "hook output"):
+		return "out", false
+	case strings.Contains(line, "hook forward"):
+		return "forward", false
+	default:
+		return "", true
+	}
+}
+
+var (
+	nftCounterRe = regexp.MustCompile(`\bcounter packets \d+ bytes \d+`)
+	nftHandleRe  = regexp.MustCompile(`\s*# handle \d+\s*$`)
+	nftCommentRe = regexp.MustCompile(`\bcomment "([^"]*)"`)
+	nftSaddrRe   = regexp.MustCompile(`(?:^|\s)ip saddr (?:!=\s*)?(\{[^}]+\}|\S+)`)
+	nftDaddrRe   = regexp.MustCompile(`(?:^|\s)ip daddr (?:!=\s*)?(\{[^}]+\}|\S+)`)
+	nftDportRe   = regexp.MustCompile(`(?:^|\s)(tcp|udp) dport (?:!=\s*)?(\{[^}]+\}|\S+)`)
+	nftProtoRe   = regexp.MustCompile(`\bmeta l4proto (tcp|udp|icmp)\b`)
+	nftIifRe     = regexp.MustCompile(`(?:^|\s)iifname (?:!=\s*)?(\{[^}]+\}|"[^"]+"|\S+)`)
+	nftIifOnlyRe = regexp.MustCompile(`(?:^|\s)iif (?:!=\s*)?(\{[^}]+\}|"[^"]+"|\S+)`)
+	nftNegRe     = regexp.MustCompile(`\b(saddr|daddr|dport|iifname|iif)\s+!=`)
+)
+
+func parseNftRuleLine(line, dir string) []rule {
+	raw := strings.TrimSpace(line)
+	t := nftHandleRe.ReplaceAllString(raw, "")
+	t = nftCounterRe.ReplaceAllString(t, " ")
+	comment := ""
+	if m := nftCommentRe.FindStringSubmatch(t); len(m) == 2 {
+		comment = m[1]
+		t = nftCommentRe.ReplaceAllString(t, " ")
+	}
+	t = strings.Join(strings.Fields(t), " ")
+	low := strings.ToLower(t)
+	if strings.Contains(low, "ct state") || strings.Contains(low, " jump ") || strings.HasPrefix(low, "jump ") ||
+		strings.Contains(low, " goto ") || strings.Contains(low, " masquerade") || strings.Contains(low, " dnat") ||
+		strings.Contains(low, " snat") || strings.Contains(low, " redirect") || strings.Contains(low, " return") {
+		return nil
+	}
+	if nftNegRe.MatchString(low) {
+		return nil
+	}
+	action := nftVerdict(t)
+	if action == "" {
+		return nil
+	}
+	if strings.Contains(low, "oifname") && !nftSaddrRe.MatchString(t) && !nftDportRe.MatchString(t) && !nftIifRe.MatchString(t) && !nftIifOnlyRe.MatchString(t) {
+		return nil
+	}
+	ifaces := nftIfaceList(t)
+	if len(ifaces) > 0 && dockerOrLoopbackOnly(ifaces) {
+		return nil
+	}
+	iface := ""
+	if len(ifaces) == 1 {
+		iface = ifaces[0]
+	} else if len(ifaces) > 1 {
+		return nil
+	}
+	sources := nftAddrs(nftSaddrRe, t)
+	dests := nftAddrs(nftDaddrRe, t)
+	proto, ports := nftProtoPorts(t)
+	if len(sources) == 0 {
+		sources = []string{"*"}
+	}
+	if len(dests) == 0 {
+		dests = []string{"*"}
+	}
+	if len(ports) == 0 {
+		ports = []string{"*"}
+	}
+	if proto == "" {
+		proto = "any"
+	}
+	var out []rule
+	for _, src := range sources {
+		for _, dst := range dests {
+			for _, port := range ports {
+				r := rule{
+					Action: action, Direction: dir, Protocol: proto,
+					Source: src, Destination: dst, DPort: port,
+					Interface: iface, Comment: comment, Raw: raw,
+				}
+				if !nftMeaningful(r) {
+					continue
+				}
+				out = append(out, r)
+				if len(out) >= 32 {
+					return out
+				}
+			}
+		}
+	}
+	return out
+}
+
+func nftVerdict(line string) string {
+	fields := strings.Fields(line)
+	for i := len(fields) - 1; i >= 0; i-- {
+		switch strings.ToLower(fields[i]) {
+		case "accept", "drop", "reject":
+			return strings.ToLower(fields[i])
+		}
+	}
+	return ""
+}
+
+func nftAddrs(re *regexp.Regexp, line string) []string {
+	m := re.FindStringSubmatch(line)
+	if len(m) < 2 {
+		return nil
+	}
+	var out []string
+	for _, part := range nftSet(m[1]) {
+		if cidr, ok := normalizeV4(part); ok {
+			out = append(out, cidr)
+		}
+	}
+	return out
+}
+
+func nftProtoPorts(line string) (string, []string) {
+	proto := ""
+	if m := nftProtoRe.FindStringSubmatch(line); len(m) == 2 {
+		proto = m[1]
+	}
+	if strings.Contains(line, "icmp type") || strings.Contains(line, "ip protocol icmp") {
+		proto = "icmp"
+	}
+	m := nftDportRe.FindStringSubmatch(line)
+	if len(m) < 3 {
+		return proto, nil
+	}
+	if proto == "" || proto == "any" {
+		proto = m[1]
+	}
+	var ports []string
+	for _, p := range nftSet(m[2]) {
+		p = strings.Trim(p, `"`)
+		if portRe.MatchString(p) {
+			ports = append(ports, p)
+		}
+	}
+	return proto, ports
+}
+
+func nftIfaceList(line string) []string {
+	m := nftIifRe.FindStringSubmatch(line)
+	if len(m) < 2 {
+		m = nftIifOnlyRe.FindStringSubmatch(line)
+	}
+	if len(m) < 2 {
+		return nil
+	}
+	var out []string
+	for _, part := range nftSet(m[1]) {
+		part = strings.Trim(part, `"`)
+		if part != "" {
+			out = append(out, part)
+		}
+	}
+	return out
+}
+
+func nftSet(v string) []string {
+	v = strings.TrimSpace(v)
+	if strings.HasPrefix(v, "{") && strings.HasSuffix(v, "}") {
+		v = strings.TrimSuffix(strings.TrimPrefix(v, "{"), "}")
+		parts := strings.Split(v, ",")
+		var out []string
+		for _, p := range parts {
+			p = strings.Trim(strings.TrimSpace(p), `"`)
+			if p != "" {
+				out = append(out, p)
+			}
+		}
+		return out
+	}
+	return []string{strings.Trim(v, `"`)}
+}
+
+func normalizeV4(s string) (string, bool) {
+	s = strings.Trim(strings.TrimSpace(s), `"`)
+	if ip := net.ParseIP(s); ip != nil {
+		if ip.To4() == nil {
+			return "", false
+		}
+		return ip.To4().String() + "/32", true
+	}
+	ip, network, err := net.ParseCIDR(s)
+	if err != nil || ip.To4() == nil {
+		return "", false
+	}
+	return network.String(), true
+}
+
+func dockerOrLoopbackOnly(ifaces []string) bool {
+	if len(ifaces) == 0 {
+		return false
+	}
+	for _, iface := range ifaces {
+		if !isInfraIface(iface) {
+			return false
+		}
+	}
+	return true
+}
+
+func isInfraIface(s string) bool {
+	l := strings.ToLower(strings.Trim(s, `"`))
+	return l == "lo" || l == "docker0" || strings.HasPrefix(l, "docker") || strings.HasPrefix(l, "br-") || strings.HasPrefix(l, "veth")
+}
+
+func nftMeaningful(r rule) bool {
+	if r.Protocol != "" && r.Protocol != "any" && r.Protocol != "*" {
+		return true
+	}
+	if r.Source != "" && r.Source != "*" {
+		return true
+	}
+	if r.Destination != "" && r.Destination != "*" {
+		return true
+	}
+	if r.DPort != "" && r.DPort != "*" {
+		return true
+	}
+	if r.Interface != "" && !isInfraIface(r.Interface) {
+		return true
+	}
+	return false
 }
 
 func parseIptablesSave(raw string) []rule {
@@ -217,20 +531,30 @@ func parseIptablesSave(raw string) []rule {
 				continue
 			}
 			chain = fields[1]
-			r := rule{Raw: t, Direction: mapChain(chain), Protocol: "any", Source: "*", Destination: "*", DPort: "*", Action: "accept"}
+			if nftSkipChain(chain) || mapChain(chain) == "" {
+				continue
+			}
+			if strings.Contains(t, "ESTABLISHED") || strings.Contains(t, "--ctstate") {
+				continue
+			}
+			r := rule{Raw: t, Direction: mapChain(chain), Protocol: "any", Source: "*", Destination: "*", DPort: "*", Action: ""}
 			for i := 0; i < len(fields); i++ {
 				switch fields[i] {
 				case "-p":
 					if i+1 < len(fields) {
-						r.Protocol = fields[i+1]
+						r.Protocol = strings.ToLower(fields[i+1])
 					}
 				case "-s":
 					if i+1 < len(fields) {
-						r.Source = fields[i+1]
+						if cidr, ok := normalizeV4(fields[i+1]); ok {
+							r.Source = cidr
+						}
 					}
 				case "-d":
 					if i+1 < len(fields) {
-						r.Destination = fields[i+1]
+						if cidr, ok := normalizeV4(fields[i+1]); ok {
+							r.Destination = cidr
+						}
 					}
 				case "--dport":
 					if i+1 < len(fields) {
@@ -243,8 +567,7 @@ func parseIptablesSave(raw string) []rule {
 						case "accept", "drop", "reject":
 							r.Action = j
 						default:
-							r.Action = "accept"
-							r.Comment = j
+							r.Action = ""
 						}
 					}
 				case "-i":
@@ -253,6 +576,9 @@ func parseIptablesSave(raw string) []rule {
 					}
 				}
 			}
+			if r.Action == "" || isInfraIface(r.Interface) || !nftMeaningful(r) {
+				continue
+			}
 			rules = append(rules, r)
 		}
 	}
@@ -260,16 +586,7 @@ func parseIptablesSave(raw string) []rule {
 }
 
 func mapChain(c string) string {
-	switch c {
-	case "INPUT":
-		return "in"
-	case "OUTPUT":
-		return "out"
-	case "FORWARD":
-		return "forward"
-	default:
-		return "in"
-	}
+	return nftChainDirection(c)
 }
 
 func parseUFW(raw string) []rule {

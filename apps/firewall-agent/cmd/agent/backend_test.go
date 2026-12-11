@@ -2,6 +2,88 @@ package main
 
 import "testing"
 
+func TestParseNftSkipsDockerAndKeepsHostRules(t *testing.T) {
+	raw := `
+table ip nat {
+	chain DOCKER {
+		iifname "docker0" counter packets 0 bytes 0 return
+		iifname != "br-abc" tcp dport 80 counter packets 1 bytes 2 dnat to 172.18.0.2:80
+	}
+	chain POSTROUTING {
+		type nat hook postrouting priority srcnat; policy accept;
+		ip saddr 172.17.0.0/16 oifname != "docker0" masquerade
+	}
+}
+table ip filter {
+	chain DOCKER {
+		iifname "docker0" counter packets 0 bytes 0 accept
+		tcp dport 80 accept
+	}
+	chain INPUT {
+		type filter hook input priority filter; policy accept;
+	}
+	chain FORWARD {
+		type filter hook forward priority filter; policy accept;
+		counter packets 0 bytes 0 jump DOCKER-USER
+	}
+}
+table inet nsp {
+	chain input {
+		type filter hook input priority 10; policy drop;
+		ct state established,related accept
+		iif "lo" accept
+		ip saddr 37.9.203.228/32 meta l4proto tcp tcp dport 22 accept
+		ip saddr 172.16.0.0/12 meta l4proto tcp tcp dport 8092 accept
+	}
+	chain forward {
+		type filter hook forward priority 10; policy accept;
+		iifname { "docker0", "docker*", "br-*", "veth*" } accept
+		oifname { "docker0", "docker*", "br-*", "veth*" } accept
+	}
+}
+table ip filter {
+	chain ufw-user-input {
+		tcp dport 443 accept
+	}
+}
+`
+	rules := parseNftList(raw)
+	if len(rules) != 3 {
+		t.Fatalf("got %d rules, want 3 (ssh, agent, 443): %#v", len(rules), rules)
+	}
+	want := []rule{
+		{Action: "accept", Direction: "in", Protocol: "tcp", Source: "37.9.203.228/32", DPort: "22"},
+		{Action: "accept", Direction: "in", Protocol: "tcp", Source: "172.16.0.0/12", DPort: "8092"},
+		{Action: "accept", Direction: "in", Protocol: "tcp", Source: "*", DPort: "443"},
+	}
+	for i, w := range want {
+		g := rules[i]
+		if g.Action != w.Action || g.Direction != w.Direction || g.Protocol != w.Protocol || g.Source != w.Source || g.DPort != w.DPort {
+			t.Fatalf("rule %d = %+v, want %+v", i, g, w)
+		}
+	}
+}
+
+func TestParseIptablesSkipsDocker(t *testing.T) {
+	raw := `*filter
+:INPUT ACCEPT [0:0]
+:FORWARD ACCEPT [0:0]
+-A INPUT -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
+-A INPUT -i lo -j ACCEPT
+-A INPUT -s 37.9.203.228/32 -p tcp --dport 22 -j ACCEPT
+-A DOCKER -i docker0 -j ACCEPT
+-A FORWARD -j DOCKER-USER
+COMMIT
+`
+	rules := parseIptablesSave(raw)
+	if len(rules) != 1 {
+		t.Fatalf("got %d: %#v", len(rules), rules)
+	}
+	if rules[0].Source != "37.9.203.228/32" || rules[0].DPort != "22" || rules[0].Protocol != "tcp" {
+		t.Fatalf("%+v", rules[0])
+	}
+}
+
 func TestValidateManagementGuard(t *testing.T) {
 	req := applyReq{
 		ManagementCIDRs:   []string{"203.0.113.10/32"},
