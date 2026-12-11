@@ -243,7 +243,7 @@ Bu belge proje kapsamının **tek kaynağıdır**. Her gereksinimin benzersiz ID
 | REQ-UI-011 | Erişilebilir form validasyonu | P01 | ui | REQ-UI-001 | VERIFIED | Hatalar kullanıcıya | Component test |
 | REQ-UI-012 | Oturum timeout / yeniden giriş | P01 | ui | REQ-AUTH-002 | VERIFIED | Expire sonrası login | E2E |
 | REQ-UI-013 | Access list yönetim + host atama UI | P06 | ui | REQ-API-015, REQ-UI-003 | IMPLEMENTED | Liste CRUD, Cloudflare preset, host select | UI smoke |
-| REQ-UI-014 | Host firewall yönetim UI | P07 | ui | REQ-API-016, REQ-UI-001 | IMPLEMENTED | Durum, IP/port grupları, kural CRUD, apply/rollback, stop/start/restart/reload | UI smoke |
+| REQ-UI-014 | Host firewall yönetim UI | P07 | ui | REQ-API-016, REQ-UI-001 | IMPLEMENTED | Durum, IP/port grupları, kural CRUD+düzenle+↑↓ sıra, apply/rollback, stop/start/restart/reload | UI smoke |
 
 ---
 

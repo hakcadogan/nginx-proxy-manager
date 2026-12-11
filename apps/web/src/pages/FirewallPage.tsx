@@ -33,11 +33,13 @@ type FWRule = {
   port_group_id?: string | null;
   interface: string;
   comment: string;
+  imported_raw?: string;
 };
 
 type Tab = "rules" | "ip" | "ports";
+type RuleForm = Omit<FWRule, "id">;
 
-const emptyRule = (): Omit<FWRule, "id"> => ({
+const emptyRule = (): RuleForm => ({
   name: "",
   enabled: true,
   priority: 100,
@@ -46,13 +48,40 @@ const emptyRule = (): Omit<FWRule, "id"> => ({
   protocol: "tcp",
   source_kind: "any",
   source_value: "",
+  source_group_id: null,
   dest_kind: "any",
   dest_value: "",
+  dest_group_id: null,
   port_kind: "any",
   port_value: "",
+  port_group_id: null,
   interface: "",
   comment: "",
+  imported_raw: "",
 });
+
+function ruleToForm(r: FWRule): RuleForm {
+  return {
+    name: r.name || "",
+    enabled: r.enabled,
+    priority: r.priority,
+    action: r.action,
+    direction: r.direction,
+    protocol: r.protocol,
+    source_kind: r.source_kind || "any",
+    source_value: r.source_value || "",
+    source_group_id: r.source_group_id || null,
+    dest_kind: r.dest_kind || "any",
+    dest_value: r.dest_value || "",
+    dest_group_id: r.dest_group_id || null,
+    port_kind: r.port_kind || "any",
+    port_value: r.port_value || "",
+    port_group_id: r.port_group_id || null,
+    interface: r.interface || "",
+    comment: r.comment || "",
+    imported_raw: r.imported_raw || "",
+  };
+}
 
 export default function FirewallPage() {
   const { t } = useTranslation();
@@ -66,6 +95,7 @@ export default function FirewallPage() {
   const [mgmtCIDRs, setMgmtCIDRs] = useState("");
   const [sshPort, setSshPort] = useState("22");
   const [ruleForm, setRuleForm] = useState(emptyRule());
+  const [editingRuleId, setEditingRuleId] = useState<string | null>(null);
   const [ipName, setIPName] = useState("");
   const [ipMembers, setIPMembers] = useState("");
   const [portName, setPortName] = useState("");
@@ -190,21 +220,46 @@ export default function FirewallPage() {
     }
   }
 
+  function rulePayload(form: RuleForm) {
+    return {
+      ...form,
+      source_group_id: form.source_kind === "group" && form.source_group_id ? form.source_group_id : null,
+      dest_group_id: form.dest_kind === "group" && form.dest_group_id ? form.dest_group_id : null,
+      port_group_id: form.port_kind === "group" && form.port_group_id ? form.port_group_id : null,
+    };
+  }
+
+  function startEditRule(r: FWRule) {
+    setEditingRuleId(r.id);
+    setRuleForm(ruleToForm(r));
+    setError("");
+    setOk("");
+    setTab("rules");
+  }
+
+  function cancelEditRule() {
+    setEditingRuleId(null);
+    setRuleForm(emptyRule());
+  }
+
   async function saveRule(e: FormEvent) {
     e.preventDefault();
     setError("");
     setOk("");
     try {
-      const body = {
-        ...ruleForm,
-        source_group_id: ruleForm.source_kind === "group" && ruleForm.source_group_id ? ruleForm.source_group_id : null,
-        dest_group_id: ruleForm.dest_kind === "group" && ruleForm.dest_group_id ? ruleForm.dest_group_id : null,
-        port_group_id: ruleForm.port_kind === "group" && ruleForm.port_group_id ? ruleForm.port_group_id : null,
-      };
-      await api("/api/v1/firewall/rules", {
-        method: "POST",
-        body: JSON.stringify(body),
-      });
+      const body = rulePayload(ruleForm);
+      if (editingRuleId) {
+        await api(`/api/v1/firewall/rules/${editingRuleId}`, {
+          method: "PATCH",
+          body: JSON.stringify(body),
+        });
+      } else {
+        await api("/api/v1/firewall/rules", {
+          method: "POST",
+          body: JSON.stringify(body),
+        });
+      }
+      setEditingRuleId(null);
       setRuleForm(emptyRule());
       setOk(t("savedOk"));
       await refresh();
@@ -217,6 +272,48 @@ export default function FirewallPage() {
     setError("");
     try {
       await api(`/api/v1/firewall/rules/${id}`, { method: "DELETE" });
+      if (editingRuleId === id) {
+        cancelEditRule();
+      }
+      await refresh();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "error");
+    }
+  }
+
+  async function moveRule(id: string, delta: -1 | 1) {
+    setError("");
+    setOk("");
+    const sorted = [...rules].sort((a, b) => a.priority - b.priority || a.name.localeCompare(b.name));
+    const i = sorted.findIndex((r) => r.id === id);
+    const j = i + delta;
+    if (i < 0 || j < 0 || j >= sorted.length) {
+      return;
+    }
+    const a = sorted[i];
+    const b = sorted[j];
+    let pA = a.priority;
+    let pB = b.priority;
+    if (pA === pB) {
+      pA = (i + 1) * 10;
+      pB = (j + 1) * 10;
+    }
+    try {
+      await Promise.all([
+        api(`/api/v1/firewall/rules/${a.id}`, {
+          method: "PATCH",
+          body: JSON.stringify(rulePayload({ ...ruleToForm(a), priority: pB })),
+        }),
+        api(`/api/v1/firewall/rules/${b.id}`, {
+          method: "PATCH",
+          body: JSON.stringify(rulePayload({ ...ruleToForm(b), priority: pA })),
+        }),
+      ]);
+      if (editingRuleId === a.id) {
+        setRuleForm((f) => ({ ...f, priority: pB }));
+      } else if (editingRuleId === b.id) {
+        setRuleForm((f) => ({ ...f, priority: pA }));
+      }
       await refresh();
     } catch (e) {
       setError(e instanceof Error ? e.message : "error");
@@ -395,7 +492,8 @@ export default function FirewallPage() {
       {tab === "rules" && (
         <div className="stack">
           <section className="panel stack">
-            <h2 style={{ margin: 0 }}>{t("fwAddRule")}</h2>
+            <h2 style={{ margin: 0 }}>{editingRuleId ? t("fwEditRule") : t("fwAddRule")}</h2>
+            {editingRuleId && <p className="field-hint">{t("fwEditingRuleHint")}</p>}
             <form className="stack" onSubmit={(e) => void saveRule(e)}>
               <div>
                 <label htmlFor="rn">{t("name")}</label>
@@ -511,11 +609,17 @@ export default function FirewallPage() {
                   {t("enabled")}
                 </label>
                 <button type="submit">{t("save")}</button>
+                {editingRuleId && (
+                  <button type="button" className="ghost" onClick={cancelEditRule}>
+                    {t("cancel")}
+                  </button>
+                )}
               </div>
             </form>
           </section>
           <section className="panel stack">
             <h2 style={{ margin: 0 }}>{t("fwRules")}</h2>
+            <p className="field-hint">{t("fwRuleOrderHint")}</p>
             <div className="table-wrap">
               <table className="table">
                 <thead>
@@ -536,8 +640,8 @@ export default function FirewallPage() {
                       </td>
                     </tr>
                   )}
-                  {rules.map((r) => (
-                    <tr key={r.id}>
+                  {rules.map((r, idx) => (
+                    <tr key={r.id} className={editingRuleId === r.id ? "fw-rule-editing" : undefined}>
                       <td>{r.priority}</td>
                       <td>
                         {r.name || "—"} {!r.enabled && <span className="muted">({t("disabled")})</span>}
@@ -560,9 +664,34 @@ export default function FirewallPage() {
                             : "*"}
                       </td>
                       <td>
-                        <button type="button" className="ghost" onClick={() => void deleteRule(r.id)}>
-                          {t("delete")}
-                        </button>
+                        <div className="table-actions">
+                          <button
+                            type="button"
+                            className="ghost"
+                            disabled={idx === 0}
+                            title={t("fwMoveUp")}
+                            aria-label={t("fwMoveUp")}
+                            onClick={() => void moveRule(r.id, -1)}
+                          >
+                            ↑
+                          </button>
+                          <button
+                            type="button"
+                            className="ghost"
+                            disabled={idx === rules.length - 1}
+                            title={t("fwMoveDown")}
+                            aria-label={t("fwMoveDown")}
+                            onClick={() => void moveRule(r.id, 1)}
+                          >
+                            ↓
+                          </button>
+                          <button type="button" className="ghost" onClick={() => startEditRule(r)}>
+                            {t("edit")}
+                          </button>
+                          <button type="button" className="ghost" onClick={() => void deleteRule(r.id)}>
+                            {t("delete")}
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))}

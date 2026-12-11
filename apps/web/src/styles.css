@@ -527,6 +527,22 @@ button.icon-btn.is-spinning svg {
   white-space: nowrap;
 }
 
+.table-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  align-items: center;
+}
+
+.table-actions .ghost:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+tr.fw-rule-editing td {
+  background: color-mix(in srgb, var(--accent, #3b82f6) 12%, transparent);
+}
+
 .table-wrap {
   overflow-x: auto;
   margin: 0 -0.25rem;

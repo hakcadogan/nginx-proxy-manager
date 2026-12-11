@@ -47,7 +47,7 @@ UI (/firewall) ──► API (/api/v1/firewall/*) ──► firewall-agent (host
 | 7.6 | Validate / apply / rollback + audit | FW-006, FW-007 | IMPLEMENTED (çoklu CIDR ayarı kalıcı) |
 | 7.6b | Stop / start / restart / reload (NSP lifecycle) | FW-009 | IMPLEMENTED |
 | 7.7 | RBAC Admin yazma | AUTH-010 | IMPLEMENTED |
-| 7.8 | Panel UI (durum, gruplar, kurallar, apply) | UI-014 | IMPLEMENTED |
+| 7.8 | Panel UI (durum, gruplar, kurallar düzenle/sıra, apply) | UI-014 | IMPLEMENTED |
 | 7.9 | Runbook + E2E / lockout negative | OPS-010, QA-011 | IMPLEMENTED (install.sh + runbook); E2E host lab bekliyor |
 
 ## 5. Sahiplik listesi (REQ)
