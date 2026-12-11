@@ -167,7 +167,8 @@ API (.env) — install script varsa zaten yazdı:
 Ardından:
   cd ${REPO_ROOT}/deploy && docker compose up -d api
 
-Panel → Firewall durumunda agent görünmeli.
+Panel → Firewall: agent + Uygula sonrası nsp_active ve docker_user_active açık olmalı
+  (agent_build=2026.12.11-docker-user3 veya daha yeni).
 İlk Firewall sayfası / status çağrısında API varsayılan kuralları ekler (henüz yoksa):
   nsp-http 80, nsp-https 443, nsp-panel \${WEB_PORT:-18080}, nsp-api 8081, nsp-firewall-agent 8092
 Host’a yazmak için panelden Uygula gerekir.

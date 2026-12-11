@@ -562,6 +562,10 @@ const resources = {
       fwNspOff: "NSP politika kapalı",
       fwNspInactiveHint:
         "NSP tablosu host’ta yok — panel kuralları henüz uygulanmadı. Docker 0.0.0.0 yayınları bu yüzden açık kalır. Yönetim CIDR + SSH kabul kuralı ile Uygula’ya basın.",
+      fwDockerUserOn: "DOCKER-USER açık",
+      fwDockerUserOff: "DOCKER-USER kapalı",
+      fwDockerUserHint:
+        "NSP açık ama Docker publish filtresi (DOCKER-USER) yok. Eski agent veya apply eksik. Agent’ı yeniden kurun, sonra Uygula:",
       fwStop: "Durdur",
       fwStart: "Başlat",
       fwRestart: "Yeniden başlat",
@@ -1234,6 +1238,10 @@ const resources = {
       fwNspOff: "NSP policy off",
       fwNspInactiveHint:
         "NSP table is not on the host — panel rules are not applied yet. Docker 0.0.0.0 publishes stay open. Set management CIDR + SSH accept, then Apply.",
+      fwDockerUserOn: "DOCKER-USER on",
+      fwDockerUserOff: "DOCKER-USER off",
+      fwDockerUserHint:
+        "NSP is on but Docker publish filter (DOCKER-USER) is missing. Stale agent or incomplete apply. Reinstall the agent, then Apply:",
       fwStop: "Stop",
       fwStart: "Start",
       fwRestart: "Restart",

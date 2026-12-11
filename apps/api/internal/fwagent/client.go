@@ -34,11 +34,13 @@ func stringsTrimRightSlash(s string) string {
 }
 
 type Status struct {
-	OK        bool   `json:"ok"`
-	Active    bool   `json:"active"`
-	NspActive bool   `json:"nsp_active"`
-	Backend   string `json:"backend"`
-	Detail    string `json:"detail"`
+	OK               bool   `json:"ok"`
+	Active           bool   `json:"active"`
+	NspActive        bool   `json:"nsp_active"`
+	DockerUserActive bool   `json:"docker_user_active"`
+	AgentBuild       string `json:"agent_build"`
+	Backend          string `json:"backend"`
+	Detail           string `json:"detail"`
 }
 
 type RulesResp struct {

@@ -66,7 +66,7 @@ P01 MVP ──► P02 SSL ──► P03 LB ──► P04 WAF ──► P05 IDS/I
 | RISK-22 | Firewall agent `0.0.0.0:8092` (container erişimi) | Token brute / yanlış expose | Token zorunlu; 8092 publish etme; install runbook uyarısı | P07 |
 | RISK-23 | FW apply forward/input drop Docker bridge’i keser | API↔DB 503 / stack unhealthy | nft `inet nsp` only; late forward policy accept; early `docker_publish` yalnız dış→köprü; rollback = delete table | P07 |
 | RISK-24 | Host `/var/log` RO mount + sshd collection hub 403 | SSH IDS idle / hub install fail | Dokümante; COLLECTIONS env; WSL’de auth.log yoksa idle OK | P05 |
-| RISK-25 | Docker publish portları `input` politikasını bypass eder | 0.0.0.0 yayınları herkese açık kalır | `docker_publish` forward hook priority -10; `in` kuralları aynalanır; eşleşmezse drop | P07 |
+| RISK-25 | Docker publish portları `input` politikasını bypass eder | 0.0.0.0 yayınları herkese açık kalır | nft `docker_publish` -200 + `DOCKER-USER` jump/ctorigdstport; status `docker_user_active`; agent reinstall+Apply | P07 |
 
 ## 5. Tanım: “bitti” (Definition of Done)
 

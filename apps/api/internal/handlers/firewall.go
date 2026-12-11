@@ -40,6 +40,7 @@ func (h *FirewallHandler) Status(w http.ResponseWriter, r *http.Request) {
 	WriteJSON(w, http.StatusOK, map[string]any{
 		"configured": true, "reachable": true,
 		"ok": st.OK, "active": st.Active, "nsp_active": st.NspActive,
+		"docker_user_active": st.DockerUserActive, "agent_build": st.AgentBuild,
 		"backend": st.Backend, "detail": st.Detail,
 		"defaults_seeded": seeded,
 	})

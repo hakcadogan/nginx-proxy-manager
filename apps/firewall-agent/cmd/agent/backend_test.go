@@ -194,15 +194,14 @@ func TestRenderNftDockerPublishMirrorsInbound(t *testing.T) {
 	if !contains(s, "chain docker_publish") {
 		t.Fatal("missing docker_publish chain:", s)
 	}
-	if !contains(s, "hook forward priority -10; policy accept") {
+	if !contains(s, "hook forward priority -200; policy accept") {
 		t.Fatal("expected early forward before Docker:", s)
 	}
-	// Narrowed path: egress from docker open; non-docker oif skipped; then drop published.
+	if !contains(s, "jump nsp_docker_in") {
+		t.Fatal("expected jump to nsp_docker_in:", s)
+	}
 	if !contains(s, `iifname { "docker0", "docker*", "br-*", "veth*" } accept`) {
 		t.Fatal("expected bridge egress accept:", s)
-	}
-	if !contains(s, `oifname != { "docker0", "docker*", "br-*", "veth*" } accept`) {
-		t.Fatal("expected non-docker forward passthrough:", s)
 	}
 	if !stringsHasSuffixDrop(s) {
 		t.Fatal("expected terminal drop on published path:", s)
@@ -239,16 +238,19 @@ func TestRenderIptablesDockerUser(t *testing.T) {
 }
 
 func TestDockerUserRuleArgsUsesOrigDstPort(t *testing.T) {
-	args := dockerUserRuleArgs(rule{
+	orig := strings.Join(dockerUserRuleArgs(rule{
 		Action: "accept", Direction: "in", Protocol: "tcp",
 		Source: "*", Destination: "*", DPort: "8190",
-	})
-	joined := strings.Join(args, " ")
-	if !contains(joined, "--ctorigdstport 8190") {
-		t.Fatal(joined)
+	}, true), " ")
+	if !contains(orig, "--ctorigdstport 8190") {
+		t.Fatal(orig)
 	}
-	if contains(joined, "--dport") {
-		t.Fatal("DOCKER-USER must not use post-DNAT --dport:", joined)
+	post := strings.Join(dockerUserRuleArgs(rule{
+		Action: "accept", Direction: "in", Protocol: "tcp",
+		Source: "*", Destination: "*", DPort: "8190",
+	}, false), " ")
+	if !contains(post, "--dport 8190") {
+		t.Fatal(post)
 	}
 }
 
@@ -276,8 +278,8 @@ table inet nsp {
 }
 
 func stringsHasSuffixDrop(s string) bool {
-	// Terminal drop must appear inside docker_publish (after mirrored rules).
-	idx := indexOf(s, "chain docker_publish")
+	// Terminal drop must appear inside nsp_docker_in (after mirrored rules).
+	idx := indexOf(s, "chain nsp_docker_in")
 	if idx < 0 {
 		return false
 	}

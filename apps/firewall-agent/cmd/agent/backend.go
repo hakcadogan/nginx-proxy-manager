@@ -909,13 +909,17 @@ func applyRules(backend string, rules []rule) error {
 }
 
 // syncDockerUserPublish installs publish-port filters in Docker's DOCKER-USER chain.
-// After DNAT, tcp dport is the container port; --ctorigdstport matches the host publish port.
+// Docker ACCEPT is in iptables-nft `ip filter`; without DOCKER-USER jump, nft inet alone
+// is often bypassed. Host publish port = --ctorigdstport; also mirror --dport (80:80).
 func syncDockerUserPublish(rules []rule) error {
 	if _, err := exec.LookPath("iptables"); err != nil {
 		return nil
 	}
 	_ = exec.Command("iptables", "-t", "filter", "-N", "DOCKER-USER").Run()
 	if err := runCmd("iptables", "-t", "filter", "-F", "DOCKER-USER"); err != nil {
+		return err
+	}
+	if err := ensureDockerUserJump(); err != nil {
 		return err
 	}
 	base := [][]string{
@@ -934,12 +938,34 @@ func syncDockerUserPublish(rules []rule) error {
 		if r.Direction == "out" {
 			continue
 		}
-		args := dockerUserRuleArgs(r)
-		if err := runCmd("iptables", args...); err != nil {
+		// Pre-DNAT host publish port.
+		if err := runCmd("iptables", dockerUserRuleArgs(r, true)...); err != nil {
+			return err
+		}
+		// Post-DNAT / same-port publish (80:80).
+		if err := runCmd("iptables", dockerUserRuleArgs(r, false)...); err != nil {
 			return err
 		}
 	}
-	return runCmd("iptables", "-t", "filter", "-A", "DOCKER-USER", "-j", "DROP")
+	// Marker comment via separate accept never — terminal DROP for unmatched publish.
+	if err := runCmd("iptables", "-t", "filter", "-A", "DOCKER-USER", "-j", "DROP"); err != nil {
+		return err
+	}
+	return nil
+}
+
+func ensureDockerUserJump() error {
+	out, err := exec.Command("iptables", "-t", "filter", "-S", "FORWARD").CombinedOutput()
+	if err != nil {
+		// No FORWARD chain yet — Docker may create later; still insert best-effort.
+		_ = exec.Command("iptables", "-t", "filter", "-N", "FORWARD").Run()
+		_ = exec.Command("iptables", "-t", "filter", "-P", "FORWARD", "ACCEPT").Run()
+	}
+	if strings.Contains(string(out), "-j DOCKER-USER") {
+		return nil
+	}
+	// Must be first so Docker ACCEPT later in FORWARD does not win first.
+	return runCmd("iptables", "-t", "filter", "-I", "FORWARD", "1", "-j", "DOCKER-USER")
 }
 
 func clearDockerUserPublish() {
@@ -949,7 +975,19 @@ func clearDockerUserPublish() {
 	_ = exec.Command("iptables", "-t", "filter", "-F", "DOCKER-USER").Run()
 }
 
-func dockerUserRuleArgs(r rule) []string {
+func dockerUserProtected() bool {
+	if _, err := exec.LookPath("iptables"); err != nil {
+		return false
+	}
+	out, err := exec.Command("iptables", "-t", "filter", "-S", "DOCKER-USER").CombinedOutput()
+	if err != nil {
+		return false
+	}
+	s := string(out)
+	return strings.Contains(s, "-j DROP") && strings.Contains(s, "-j RETURN")
+}
+
+func dockerUserRuleArgs(r rule, originalDst bool) []string {
 	args := []string{"-t", "filter", "-A", "DOCKER-USER"}
 	if r.Interface != "" {
 		args = append(args, "-i", r.Interface)
@@ -969,7 +1007,11 @@ func dockerUserRuleArgs(r rule) []string {
 	dp := normAny(r.DPort)
 	if dp != "*" && (proto == "tcp" || proto == "udp" || proto == "*") {
 		port := strings.ReplaceAll(dp, "-", ":")
-		args = append(args, "-m", "conntrack", "--ctorigdstport", port)
+		if originalDst {
+			args = append(args, "-m", "conntrack", "--ctorigdstport", port)
+		} else if proto == "tcp" || proto == "udp" {
+			args = append(args, "--dport", port)
+		}
 	}
 	args = append(args, "-j", strings.ToUpper(r.Action))
 	return args
@@ -1004,15 +1046,17 @@ func renderNft(rules []rule) string {
 		b.WriteByte('\n')
 	}
 	b.WriteString("  }\n")
-	// Early forward (priority -10): run BEFORE Docker/iptables-nft (priority 0).
-	// Published ports are DNAT'd — match host port via ct original proto-dst (not tcp dport).
-	// applyRules also syncs iptables DOCKER-USER (iptables-nft path Docker actually uses).
-	// Chain name contains "docker" so import skips mirrored copies (nftSkipChain).
+	// Early forward (priority -200): before Docker iptables-nft (0) and Docker nft backends.
+	// Only packets TO docker bridges enter nsp_docker_in (avoid fragile oifname != wildcards).
+	// Port match: ct original proto-dst = host publish port. DOCKER-USER synced in applyRules.
+	// Chain names contain "docker" so import skips them (nftSkipChain).
 	b.WriteString("  chain docker_publish {\n")
-	b.WriteString("    type filter hook forward priority -10; policy accept;\n")
+	b.WriteString("    type filter hook forward priority -200; policy accept;\n")
 	b.WriteString("    ct state established,related accept\n")
 	b.WriteString("    iifname { \"docker0\", \"docker*\", \"br-*\", \"veth*\" } accept\n")
-	b.WriteString("    oifname != { \"docker0\", \"docker*\", \"br-*\", \"veth*\" } accept\n")
+	b.WriteString("    oifname { \"docker0\", \"docker*\", \"br-*\", \"veth*\" } jump nsp_docker_in\n")
+	b.WriteString("  }\n")
+	b.WriteString("  chain nsp_docker_in {\n")
 	for _, r := range rules {
 		if r.Direction != "in" && r.Direction != "" {
 			continue

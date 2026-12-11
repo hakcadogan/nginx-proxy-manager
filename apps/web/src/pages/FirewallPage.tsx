@@ -8,6 +8,8 @@ type Status = {
   reachable?: boolean;
   active?: boolean;
   nsp_active?: boolean;
+  docker_user_active?: boolean;
+  agent_build?: string;
   backend?: string;
   detail?: string;
 };
@@ -412,7 +414,9 @@ export default function FirewallPage() {
           {status
             ? `${status.configured ? t("fwConfigured") : t("fwNotConfigured")} · ${status.backend || "—"} · ${
                 status.active ? t("fwActive") : t("fwInactive")
-              } · ${status.nsp_active ? t("fwNspOn") : t("fwNspOff")}${status.detail ? ` · ${status.detail}` : ""}`
+              } · ${status.nsp_active ? t("fwNspOn") : t("fwNspOff")} · ${
+                status.docker_user_active ? t("fwDockerUserOn") : t("fwDockerUserOff")
+              }${status.agent_build ? ` · ${status.agent_build}` : ""}${status.detail ? ` · ${status.detail}` : ""}`
             : t("loading")}
         </p>
         {status && !status.configured && (
@@ -426,6 +430,14 @@ export default function FirewallPage() {
         {status && status.configured && status.reachable !== false && !status.nsp_active && (
           <div className="callout warn">
             <p style={{ margin: 0 }}>{t("fwNspInactiveHint")}</p>
+          </div>
+        )}
+        {status && status.configured && status.nsp_active && status.docker_user_active === false && (
+          <div className="callout warn">
+            <p style={{ margin: "0 0 0.5rem" }}>{t("fwDockerUserHint")}</p>
+            <pre className="code-block" style={{ margin: 0, whiteSpace: "pre-wrap" }}>
+              {t("fwInstallCmd")}
+            </pre>
           </div>
         )}
         <div className="row" style={{ flexWrap: "wrap", gap: "0.65rem", alignItems: "flex-end" }}>

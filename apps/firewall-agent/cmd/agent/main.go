@@ -145,12 +145,17 @@ func main() {
 }
 
 type statusResp struct {
-	OK        bool   `json:"ok"`
-	Active    bool   `json:"active"`
-	NspActive bool   `json:"nsp_active"`
-	Backend   string `json:"backend"`
-	Detail    string `json:"detail"`
+	OK                 bool   `json:"ok"`
+	Active             bool   `json:"active"`
+	NspActive          bool   `json:"nsp_active"`
+	DockerUserActive   bool   `json:"docker_user_active"`
+	Backend            string `json:"backend"`
+	Detail             string `json:"detail"`
+	AgentBuild         string `json:"agent_build"`
 }
+
+// agentBuild bumps when Docker-publish filtering changes — panel/install can detect stale binaries.
+const agentBuild = "2026.12.11-docker-user3"
 
 func decodeApply(w http.ResponseWriter, r *http.Request) (applyReq, bool) {
 	var req applyReq
@@ -184,6 +189,8 @@ func applyWithSnapshot(stateDir string, req applyReq) (map[string]any, error) {
 	return map[string]any{
 		"ok": true, "backend": st.Backend, "snapshot_path": snapPath,
 		"rules": len(req.Rules), "nsp_active": true,
+		"docker_user_active": dockerUserProtected(),
+		"agent_build":        agentBuild,
 	}, nil
 }
 
@@ -200,45 +207,57 @@ func statusForApplyErr(err error) int {
 
 func detectStatus() statusResp {
 	nsp := nspTableActive()
+	du := dockerUserProtected()
+	withMeta := func(st statusResp) statusResp {
+		st.NspActive = nsp
+		st.DockerUserActive = du
+		st.AgentBuild = agentBuild
+		if st.NspActive && !du {
+			extra := "DOCKER-USER not armed — install latest agent and Apply"
+			if st.Detail == "" {
+				st.Detail = extra
+			} else if !strings.Contains(st.Detail, "DOCKER-USER") {
+				st.Detail = st.Detail + "; " + extra
+			}
+		}
+		return st
+	}
 	// Prefer the admin-facing manager. Ubuntu UFW sits on nft; detecting nft first
 	// made import pull opaque UFW/Docker chains as "*/*" junk (REQ-FW-001/002).
 	if active, detail := ufwActive(); active {
-		return statusResp{OK: true, Active: true, Backend: "ufw", Detail: detail, NspActive: nsp}
+		return withMeta(statusResp{OK: true, Active: true, Backend: "ufw", Detail: detail})
 	}
 	if path, err := exec.LookPath("firewall-cmd"); err == nil {
 		out, err := exec.Command(path, "--state").CombinedOutput()
 		active := err == nil && strings.Contains(strings.ToLower(string(out)), "running")
 		if active {
-			return statusResp{OK: true, Active: true, Backend: "firewalld", Detail: strings.TrimSpace(string(out)), NspActive: nsp}
+			return withMeta(statusResp{OK: true, Active: true, Backend: "firewalld", Detail: strings.TrimSpace(string(out))})
 		}
 	}
 	if path, err := exec.LookPath("nft"); err == nil {
 		out, err := exec.Command(path, "list", "ruleset").CombinedOutput()
 		if err == nil {
-			return statusResp{
-				OK: true, Active: true, Backend: "nftables", Detail: "nft available",
-				NspActive: nsp,
-			}
+			_ = out
+			return withMeta(statusResp{OK: true, Active: true, Backend: "nftables", Detail: "nft available"})
 		}
-		_ = out
-		return statusResp{OK: true, Active: false, Backend: "nftables", Detail: "nft present but list failed", NspActive: nsp}
+		return withMeta(statusResp{OK: true, Active: false, Backend: "nftables", Detail: "nft present but list failed"})
 	}
 	if path, err := exec.LookPath("firewall-cmd"); err == nil {
 		out, _ := exec.Command(path, "--state").CombinedOutput()
-		return statusResp{OK: true, Active: false, Backend: "firewalld", Detail: strings.TrimSpace(string(out)), NspActive: nsp}
+		return withMeta(statusResp{OK: true, Active: false, Backend: "firewalld", Detail: strings.TrimSpace(string(out))})
 	}
 	if path, err := exec.LookPath("ufw"); err == nil {
 		out, _ := exec.Command(path, "status").CombinedOutput()
-		return statusResp{OK: true, Active: false, Backend: "ufw", Detail: firstLine(string(out)), NspActive: nsp}
+		return withMeta(statusResp{OK: true, Active: false, Backend: "ufw", Detail: firstLine(string(out))})
 	}
 	if path, err := exec.LookPath("iptables"); err == nil {
 		out, err := exec.Command(path, "-S").CombinedOutput()
 		if err == nil {
-			return statusResp{OK: true, Active: len(out) > 0, Backend: "iptables", Detail: "iptables-save available", NspActive: nsp}
+			return withMeta(statusResp{OK: true, Active: len(out) > 0, Backend: "iptables", Detail: "iptables-save available"})
 		}
-		return statusResp{OK: true, Active: false, Backend: "iptables", Detail: err.Error(), NspActive: nsp}
+		return withMeta(statusResp{OK: true, Active: false, Backend: "iptables", Detail: err.Error()})
 	}
-	return statusResp{OK: true, Active: false, Backend: "none", Detail: "no nft/firewalld/ufw/iptables", NspActive: nsp}
+	return withMeta(statusResp{OK: true, Active: false, Backend: "none", Detail: "no nft/firewalld/ufw/iptables"})
 }
 
 func ufwActive() (bool, string) {
