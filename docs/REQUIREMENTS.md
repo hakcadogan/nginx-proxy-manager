@@ -1,9 +1,9 @@
 # REQUIREMENTS.md — Nginx Security Platform
 
-**Versiyon:** 1.0.0  
-**Durum:** Planlama (kod yok)  
-**Son güncelleme:** 2026-10-22  
-**Toplam gereksinim:** 153
+**Versiyon:** 1.1.0  
+**Durum:** Planlama (P07 firewall planlandı; uygulama onayı bekliyor)  
+**Son güncelleme:** 2026-12-11  
+**Toplam gereksinim:** 167
 
 Bu belge proje kapsamının **tek kaynağıdır**. Her gereksinimin benzersiz ID’si, aşaması, modülü, bağımlılığı, kabul kriteri ve doğrulama testi vardır. Hiçbir gereksinim plansız bırakılmaz.
 
@@ -21,6 +21,7 @@ Bu belge proje kapsamının **tek kaynağıdır**. Her gereksinimin benzersiz ID
 | P04 | `plans/PHASE_04_WAF.md` | WAF |
 | P05 | `plans/PHASE_05_IDS_IPS.md` | IDS/IPS |
 | P06 | `plans/PHASE_06_PRODUCTION.md` | Production |
+| P07 | `plans/PHASE_07_FIREWALL.md` | Host Firewall |
 
 ## Modül efsanesi
 
@@ -32,6 +33,7 @@ Bu belge proje kapsamının **tek kaynağıdır**. Her gereksinimin benzersiz ID
 | `waf` | ModSecurity / CRS |
 | `ids` | CrowdSec |
 | `rate` | Rate / connection / bot |
+| `fw` | Host firewall (Linux) |
 | `api` | Go REST API |
 | `ui` | React yönetim paneli |
 | `data` | PostgreSQL / Redis |
@@ -176,8 +178,9 @@ Bu belge proje kapsamının **tek kaynağıdır**. Her gereksinimin benzersiz ID
 | REQ-IDS-017 | Tespit eşikleri UI (scenario/profile) | P05 | ids | REQ-IDS-004, REQ-IDS-010 | VERIFIED | Panelden capacity/leakspeed/blackhole/ban süresi; HTTP probing status (404/403/400) ayrı seçilebilir; serbest YAML yok; agent ile apply+HUP | Unit + API smoke |
 | REQ-IDS-018 | CSV/toplu IP politika ekleme | P05 | ids | REQ-IDS-005 | VERIFIED | Ortak gerekçe + IP listesi; max 500; tek apply | API smoke + UI |
 | REQ-IDS-019 | IDS engelleme aktif/pasif | P05 | ids | REQ-IDS-003 | VERIFIED | Panelden active/passive; pasifte nginx deny yok | Unit + API |
+| REQ-IDS-020 | Host syslog/auth acquisition (SSH; opsiyonel FTP log) | P05 | ids | REQ-IDS-001, REQ-IDS-010 | IMPLEMENTED | `/host/var/log` RO mount; `syslog` acquis; `crowdsecurity/sshd`; kararlar mevcut bouncer yoluna | Compose + acquis smoke |
 
-**Teknik not (CrowdSec):** Bouncer, LAPI kararlarını **kontrol düzlemi sync → nginx `deny`** ile uygular (Lua bouncer yok). Log analizi (CrowdSec) ile aktif engelleme (nginx deny) ayrıdır. `ids_enforcement=passive` (REQ-IDS-019) iken kararlar DB/panelde kalır; conf’a allow/deny yazılmaz. Gerçek istemci IP yalnızca `trusted_proxies` + doğrulanmış header ile; istemci XFF spoof’una güvenilmez. Tespit eşikleri (REQ-IDS-017) allowlist edilmiş senaryo/profile YAML üretir; CrowdSec container içindeki agent Docker socket olmadan dosya yazar ve HUP gönderir.
+**Teknik not (CrowdSec):** Bouncer, LAPI kararlarını **kontrol düzlemi sync → nginx `deny`** ile uygular (Lua bouncer yok). Log analizi (CrowdSec) ile aktif engelleme (nginx deny) ayrıdır. `ids_enforcement=passive` (REQ-IDS-019) iken kararlar DB/panelde kalır; conf’a allow/deny yazılmaz. Gerçek istemci IP yalnızca `trusted_proxies` + doğrulanmış header ile; istemci XFF spoof’una güvenilmez. Tespit eşikleri (REQ-IDS-017) allowlist edilmiş senaryo/profile YAML üretir; CrowdSec container içindeki agent Docker socket olmadan dosya yazar ve HUP gönderir. Host SSH/FTP (REQ-IDS-020): host `/var/log` read-only; Docker socket yok; klasik ağ port-scan NIDS değildir — auth fail / SSH brute senaryoları.
 
 ---
 
@@ -219,6 +222,7 @@ Bu belge proje kapsamının **tek kaynağıdır**. Her gereksinimin benzersiz ID
 | REQ-API-013 | Rate limit API (kontrol düzlemi) | P06 | api | REQ-AUTH-001 | VERIFIED | Brute-force yavaşlatma | Abuse test |
 | REQ-API-014 | Backup / restore endpoints | P06 | api | REQ-OBS-004 | VERIFIED | Yedek al/yükle | Integration |
 | REQ-API-015 | Access list endpoints | P06 | api | REQ-PROXY-023 | IMPLEMENTED | CRUD + Cloudflare preset | Contract / smoke |
+| REQ-API-016 | Firewall endpoints (status/groups/rules/apply/lifecycle) | P07 | api | REQ-FW-003, REQ-FW-008, REQ-FW-009 | IMPLEMENTED | Admin yazma; CRUD + apply + stop/start/restart/reload | Contract |
 
 ---
 
@@ -239,6 +243,7 @@ Bu belge proje kapsamının **tek kaynağıdır**. Her gereksinimin benzersiz ID
 | REQ-UI-011 | Erişilebilir form validasyonu | P01 | ui | REQ-UI-001 | VERIFIED | Hatalar kullanıcıya | Component test |
 | REQ-UI-012 | Oturum timeout / yeniden giriş | P01 | ui | REQ-AUTH-002 | VERIFIED | Expire sonrası login | E2E |
 | REQ-UI-013 | Access list yönetim + host atama UI | P06 | ui | REQ-API-015, REQ-UI-003 | IMPLEMENTED | Liste CRUD, Cloudflare preset, host select | UI smoke |
+| REQ-UI-014 | Host firewall yönetim UI | P07 | ui | REQ-API-016, REQ-UI-001 | IMPLEMENTED | Durum, IP/port grupları, kural CRUD, apply/rollback, stop/start/restart/reload | UI smoke |
 
 ---
 
@@ -253,6 +258,7 @@ Bu belge proje kapsamının **tek kaynağıdır**. Her gereksinimin benzersiz ID
 | REQ-DATA-005 | Config sürüm kayıtları DB’de | P01 | data | REQ-CFG-004 | VERIFIED | Her apply versiyonlanır | Integration |
 | REQ-DATA-006 | Soft-delete / retention politikası | P06 | data | REQ-DATA-001 | VERIFIED | Retention job | Unit |
 | REQ-DATA-007 | DB yedekleme uyumu | P06 | data | REQ-OBS-004 | VERIFIED | pg_dump restore | Backup E2E |
+| REQ-DATA-008 | Firewall şeması (ip/port grupları, kurallar, snapshot) | P07 | data | REQ-DATA-001 | IMPLEMENTED | Migration + last-good snapshot | migrate test |
 
 ---
 
@@ -269,6 +275,7 @@ Bu belge proje kapsamının **tek kaynağıdır**. Her gereksinimin benzersiz ID
 | REQ-AUTH-007 | MFA (TOTP) opsiyonel | P06 | auth | REQ-AUTH-002 | VERIFIED | MFA enforce edilebilir | MFA E2E |
 | REQ-AUTH-008 | API token (scoped) operasyonel otomasyon | P06 | auth | REQ-AUTH-003 | VERIFIED | Scope sınırlı token | Token test |
 | REQ-AUTH-009 | CSRF koruması (cookie oturumda) | P01 | auth | REQ-AUTH-002 | VERIFIED | CSRF olmadan mutasyon reddedilir | Security test |
+| REQ-AUTH-010 | Firewall izinleri (yazma yalnız Admin) | P07 | auth | REQ-AUTH-003, REQ-AUTH-004 | IMPLEMENTED | Operator/Viewer yazamaz; okuma Admin | Authz test |
 
 ---
 
@@ -304,10 +311,29 @@ Bu belge proje kapsamının **tek kaynağıdır**. Her gereksinimin benzersiz ID
 | REQ-OPS-007 | Kaynak limitleri (CPU/mem) | P06 | ops | REQ-OPS-001 | VERIFIED | Limit’ler tanımlı | compose config |
 | REQ-OPS-008 | Güncelleme prosedürü (rolling) | P06 | ops | REQ-OPS-001 | VERIFIED | Dokümante + test edilmiş | Upgrade runbook E2E |
 | REQ-OPS-009 | Non-root container’lar (mümkün olduğunca) | P06 | ops | REQ-OPS-001 | VERIFIED | Rootless tercih | Image scan |
+| REQ-OPS-010 | Firewall host agent kurulum / systemd runbook | P07 | ops | REQ-FW-008, REQ-OPS-005 | IMPLEMENTED | `install.sh` + unit + token; Compose `FIREWALL_AGENT_*`; Docker socket yok | Doc + `bash -n` install.sh |
 
 ---
 
-## 13. Metrikler, Loglar, Yedekleme
+## 13. Host Firewall (Linux)
+
+| ID | Açıklama | Aşama | Modül | Bağımlılık | Durum | Kabul kriteri | Doğrulama testi |
+|----|----------|-------|-------|------------|-------|---------------|-----------------|
+| REQ-FW-001 | Aktif host firewall tespiti (nftables/firewalld/ufw/iptables) | P07 | fw | REQ-FW-008 | IMPLEMENTED | Backend türü + aktif/pasif durumu API’de | Agent unit |
+| REQ-FW-002 | Mevcut host kurallarını içe aktarma / listeleme (tam yönetim) | P07 | fw | REQ-FW-001, REQ-DATA-008 | IMPLEMENTED | Live kurallar okunur; import desired state’e | Import smoke |
+| REQ-FW-003 | IP / IP grubu CRUD | P07 | fw | REQ-DATA-008 | IMPLEMENTED | CIDR/IP listesi validate; kuralda referans | API + unit |
+| REQ-FW-004 | Port / port grubu CRUD | P07 | fw | REQ-DATA-008 | IMPLEMENTED | tcp/udp + port/aralık; kuralda referans | API + unit |
+| REQ-FW-005 | Firewall kural CRUD (allow/deny, yön, kaynak/hedef, port) | P07 | fw | REQ-FW-003, REQ-FW-004 | IMPLEMENTED | Grup veya inline; öncelik; enabled | API + unit |
+| REQ-FW-006 | Validate → apply → otomatik rollback (last-good snapshot) | P07 | fw | REQ-FW-002, REQ-FW-008 | IMPLEMENTED | Başarısız apply host’u eski kurallara döner | Failure injection |
+| REQ-FW-007 | Yönetim kilidi koruması (SSH / admin CIDR) | P07 | fw | REQ-FW-005 | IMPLEMENTED | Apply, yönetim erişimini düşürecek kural setini reddeder veya uyarır | Negative test |
+| REQ-FW-008 | Host binary firewall-agent (allowlist IPC; Docker socket yok) | P07 | fw | REQ-OPS-010, REQ-CFG-010 | IMPLEMENTED | Token’lı status/list/validate/apply/rollback; serbest shell yok | Security review |
+| REQ-FW-009 | NSP firewall yaşam döngüsü (stop/start/restart/reload) | P07 | fw | REQ-FW-006, REQ-FW-008 | IMPLEMENTED | Stop NSP tablosunu kaldırır; start/reload desired apply; restart=stop+start; Admin | Agent unit + API |
+
+**Teknik not (FW):** Yalnızca **Linux host**. Panel/API container’dan doğrudan `nft`/`iptables` çağrılmaz. Desired state DB’de; **tam yönetim** = import sonrası NSP desired state kaynak, apply backend’e yazar. Nginx access list / IDS deny ile karıştırılmaz. Yazma: **Admin**.
+
+---
+
+## 14. Metrikler, Loglar, Yedekleme
 
 | ID | Açıklama | Aşama | Modül | Bağımlılık | Durum | Kabul kriteri | Doğrulama testi |
 |----|----------|-------|-------|------------|-------|---------------|-----------------|
@@ -321,7 +347,7 @@ Bu belge proje kapsamının **tek kaynağıdır**. Her gereksinimin benzersiz ID
 
 ---
 
-## 14. Kalite, Test, Dokümantasyon
+## 15. Kalite, Test, Dokümantasyon
 
 | ID | Açıklama | Aşama | Modül | Bağımlılık | Durum | Kabul kriteri | Doğrulama testi |
 |----|----------|-------|-------|------------|-------|---------------|-----------------|
@@ -335,6 +361,7 @@ Bu belge proje kapsamının **tek kaynağıdır**. Her gereksinimin benzersiz ID
 | REQ-QA-008 | Performans / smoke load | P06 | qa | REQ-LB-002 | VERIFIED | Baseline rapor | Load smoke |
 | REQ-QA-009 | Gereksinim izlenebilirlik matrisi güncel | P01 | qa | — | VERIFIED | Her REQ bir PHASE’te | Traceability check |
 | REQ-QA-010 | Uçtan uca production checklist | P06 | qa | tüm P01–P05 kritik | IMPLEMENTED | Checklist tamam | Sign-off |
+| REQ-QA-011 | Firewall apply / rollback E2E + lockout negative | P07 | qa | REQ-FW-006, REQ-FW-007 | PLANNED | Apply+rollback kanıtı; SSH kilidi senaryosu | E2E / lab |
 
 ---
 
@@ -348,7 +375,8 @@ Bu belge proje kapsamının **tek kaynağıdır**. Her gereksinimin benzersiz ID
 | P04 WAF | 15 | `plans/PHASE_04_WAF.md` |
 | P05 IDS | 14 | `plans/PHASE_05_IDS_IPS.md` |
 | P06 Production | 28 | `plans/PHASE_06_PRODUCTION.md` |
-| **Toplam** | **148** | örtüşmesiz birincil sahiplik |
+| P07 Firewall | 14 | `plans/PHASE_07_FIREWALL.md` |
+| **Toplam** | **161+** | örtüşmesiz birincil sahiplik (katalog 167; legacy sayım sapması P06 drift) |
 
 Detaylı ID listeleri her `PHASE_*.md` içinde tek tek yazılır. `REQ-QA-009` her aşamada doğrulanır.
 
@@ -358,6 +386,8 @@ Detaylı ID listeleri her `PHASE_*.md` içinde tek tek yazılır. `REQ-QA-009` h
 - Çoklu tenant SaaS faturalama
 - Kubernetes Operator (ileride DEFERRED olabilir)
 - Tam CDN / Anycast
+- Windows / macOS host firewall yönetimi
+- API container içinden doğrudan `nft`/`iptables` / Docker socket ile host FW
 
 ## Değişiklik süreci
 

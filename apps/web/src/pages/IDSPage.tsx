@@ -825,6 +825,9 @@ export default function IDSPage() {
             <HelpTip text={t("helpIdsDetection")} />
           </h2>
           <p className="muted">{t("idsDetectionHint")}</p>
+          <div className="callout">
+            <p style={{ margin: 0 }}>{t("idsHostLogHint")}</p>
+          </div>
           <p className={agentOK ? "ok" : "error"} style={{ margin: 0 }}>
             {agentOK ? t("idsAgentOk") : t("idsAgentDown")}
             {!agentOK && agentError ? (

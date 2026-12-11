@@ -152,6 +152,28 @@ Host gövdesi (REQ-PROXY-013): `hsts_max_age` (0\|1–12 ay saniye değerleri), 
 | POST | `/backup` | P06 | REQ-API-014 |
 | POST | `/restore` | P06 | REQ-API-014 |
 
+## Firewall (P07 — planlandı)
+
+| Method | Path | Aşama | REQ |
+|--------|------|-------|-----|
+| GET | `/firewall/status` | P07 | REQ-FW-001 |
+| POST | `/firewall/import` | P07 | REQ-FW-002 |
+| GET/POST | `/firewall/ip-groups` | P07 | REQ-FW-003 |
+| PATCH/DELETE | `/firewall/ip-groups/{id}` | P07 | REQ-FW-003 |
+| GET/POST | `/firewall/port-groups` | P07 | REQ-FW-004 |
+| PATCH/DELETE | `/firewall/port-groups/{id}` | P07 | REQ-FW-004 |
+| GET/POST | `/firewall/rules` | P07 | REQ-FW-005 |
+| PATCH/DELETE | `/firewall/rules/{id}` | P07 | REQ-FW-005 |
+| POST | `/firewall/validate` | P07 | REQ-FW-006 |
+| POST | `/firewall/apply` | P07 | REQ-FW-006 |
+| POST | `/firewall/rollback` | P07 | REQ-FW-006 |
+| POST | `/firewall/stop` | P07 | REQ-FW-009 |
+| POST | `/firewall/start` | P07 | REQ-FW-009 |
+| POST | `/firewall/restart` | P07 | REQ-FW-009 |
+| POST | `/firewall/reload` | P07 | REQ-FW-009 |
+
+Host `firewall-agent` (Compose dışı): `GET /health`, `GET /v1/status`, `GET /v1/rules`, `POST /v1/validate`, `POST /v1/apply`, `POST /v1/rollback`, `POST /v1/stop`, `POST /v1/start`, `POST /v1/restart`, `POST /v1/reload` — token zorunlu.
+
 ## RBAC matrisi (özet)
 
 | Kaynak | Viewer | Operator | Admin |
@@ -161,6 +183,8 @@ Host gövdesi (REQ-PROXY-013): `hsts_max_age` (0\|1–12 ay saniye değerleri), 
 | config apply | | ✓ | ✓ |
 | certificates | | ✓ | ✓ |
 | waf/ids yazma | | ✓ | ✓ |
+| firewall okuma | | | ✓ |
+| firewall yazma / apply | | | ✓ |
 | users | | | ✓ |
 | backup/restore | | | ✓ |
 | bootstrap | özel tek sefer | | |

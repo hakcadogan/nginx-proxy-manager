@@ -129,8 +129,9 @@ Upstream değişiklikleri conf regenerate + reload gerektirir.
 
 ## 8. CrowdSec mimarisi
 
-- Engine: nginx access log acquisition.
-- Bouncer: nginx Lua/module **veya** firewall bouncer (host/netns). Seçim `PHASE_05`’te netleştirilir; ikisi birden varsayılan değildir.
+- Engine: nginx access log acquisition (`REQ-IDS-002`) + host syslog/auth (`REQ-IDS-020`, `/host/var/log` RO).
+- Collections (varsayılan): `crowdsecurity/nginx`, `http-cve`, `sshd`.
+- Bouncer: kontrol düzlemi sync → nginx `deny` (Lua bouncer yok).
 - LAPI yalnızca bouncer + API (okuma/karar) erişimine açık.
 - Allow/deny listeleri hem CrowdSec hem (gerekirse) nginx `allow`/`deny` ile tutarlı tutulur.
 
@@ -159,7 +160,8 @@ Upstream değişiklikleri conf regenerate + reload gerektirir.
 
 ## 11. Dağıtım topolojisi (Compose)
 
-Örnek servisler: `web`, `api`, `db`, `redis`, `nginx`, `crowdsec`, `bouncer` (ve gerekirse `config-agent`).
+Örnek servisler: `web`, `api`, `db`, `redis`, `nginx`, `crowdsec`, `bouncer` (ve gerekirse `config-agent`).  
+Host (Compose dışı): `firewall-agent` systemd binary — Linux host firewall tam yönetimi (`REQ-FW-008`, P07).
 
 Volume’lar: `pgdata`, `redisdata`, `nginx_conf_state` (staging/ACME account), `modsec-rules`, `crowdsec-data`.
 
@@ -185,8 +187,19 @@ Host bind-mounts (NPM tarzı, repo kökü `data/`):
 | ACME HTTP-01 | Geçici conf | Staging + rollback zorunlu |
 | Docker socket | Tehlikeli | Yasak (`REQ-CFG-010`, `SECURITY.md`) |
 
-## 13. Gelecek (kapsam dışı şimdilik)
+## 13. Host firewall (P07)
+
+```
+Panel ──► API (desired state) ──► firewall-agent (host) ──► nftables|firewalld|ufw|iptables
+```
+
+- **Tam yönetim:** import mevcut kurallar → DB desired state → validate/apply; last-good snapshot ile rollback.
+- API/container **netfilter çağırmaz**; Docker socket yok.
+- Yazma: Admin. Nginx access list / CrowdSec deny ayrı katmanlar.
+
+## 14. Gelecek (kapsam dışı şimdilik)
 
 - Kubernetes Operator
 - Multi-node HA control plane
 - GeoDNS / anycast
+- Windows/macOS host firewall

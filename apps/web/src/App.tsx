@@ -15,6 +15,7 @@ import AccessListsPage from "./pages/AccessListsPage";
 import DashboardPage from "./pages/DashboardPage";
 import UsersPage from "./pages/UsersPage";
 import LogsPage from "./pages/LogsPage";
+import FirewallPage from "./pages/FirewallPage";
 import { getStoredTheme, setTheme, ThemeMode } from "./theme";
 
 const titles: Record<string, string> = {
@@ -28,6 +29,7 @@ const titles: Record<string, string> = {
   "/ssl": "ssl",
   "/config": "config",
   "/logs": "logs",
+  "/firewall": "firewall",
   "/users": "users",
 };
 
@@ -42,6 +44,7 @@ const pageHelp: Record<string, string> = {
   "/ssl": "helpSsl",
   "/config": "helpConfig",
   "/logs": "helpLogs",
+  "/firewall": "helpFirewall",
   "/users": "helpUsers",
 };
 
@@ -187,41 +190,9 @@ export default function App() {
                   <NavLink to="/ssl">{t("ssl")}</NavLink>
                   <NavLink to="/config">{t("config")}</NavLink>
                   <NavLink to="/logs">{t("logs")}</NavLink>
+                  {user.role === "admin" && <NavLink to="/firewall">{t("firewall")}</NavLink>}
                   {user.role === "admin" && <NavLink to="/users">{t("users")}</NavLink>}
                 </nav>
-                <div className="sidebar-foot">
-                  <div className="user-chip">
-                    <strong title={user.email}>{user.email}</strong>
-                    <span className="muted">{user.role}</span>
-                  </div>
-                  <div className="row sidebar-foot-actions">
-                    <label className="lang-label muted">
-                      {t("language")}
-                      <select
-                        value={i18n.language.startsWith("tr") ? "tr" : "en"}
-                        onChange={(e) => setLang(e.target.value)}
-                        aria-label={t("language")}
-                      >
-                        <option value="tr">TR</option>
-                        <option value="en">EN</option>
-                      </select>
-                    </label>
-                    <label className="lang-label muted">
-                      {t("theme")}
-                      <select
-                        value={theme}
-                        onChange={(e) => onThemeChange(e.target.value as ThemeMode)}
-                        aria-label={t("theme")}
-                      >
-                        <option value="light">{t("themeLight")}</option>
-                        <option value="dark">{t("themeDark")}</option>
-                      </select>
-                    </label>
-                    <button type="button" className="secondary" onClick={() => void logout()}>
-                      {t("logout")}
-                    </button>
-                  </div>
-                </div>
               </aside>
               <div className="main-col">
                 <header className="topbar">
@@ -245,6 +216,58 @@ export default function App() {
                       {helpKey ? <HelpTip text={t(helpKey)} placement="below" /> : null}
                     </div>
                   </div>
+                  <div className="topbar-actions">
+                    <select
+                      className="topbar-lang"
+                      value={i18n.language.startsWith("tr") ? "tr" : "en"}
+                      onChange={(e) => setLang(e.target.value)}
+                      aria-label={t("language")}
+                      title={t("language")}
+                    >
+                      <option value="tr">TR</option>
+                      <option value="en">EN</option>
+                    </select>
+                    <button
+                      type="button"
+                      className="icon-btn secondary"
+                      title={t("themeToggle")}
+                      aria-label={t("themeToggle")}
+                      onClick={() => onThemeChange(theme === "dark" ? "light" : "dark")}
+                    >
+                      {theme === "dark" ? (
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                          <circle cx="12" cy="12" r="4" />
+                          <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" />
+                        </svg>
+                      ) : (
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                          <path d="M21 14.5A8.5 8.5 0 1 1 9.5 3a7 7 0 0 0 11.5 11.5z" />
+                        </svg>
+                      )}
+                    </button>
+                    <div className="topbar-user" title={user.email}>
+                      <span className="topbar-avatar" aria-hidden="true">
+                        {(user.email || user.role || "?").charAt(0).toUpperCase()}
+                      </span>
+                      <span className="topbar-user-text">
+                        {(user.email.split("@")[0] || user.email)}
+                        <span className="muted"> · {user.role}</span>
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      className="icon-btn secondary"
+                      title={t("logout")}
+                      aria-label={t("logout")}
+                      onClick={() => void logout()}
+                    >
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                        <path d="M16 17l5-5-5-5" />
+                        <path d="M21 12H9" />
+                      </svg>
+                    </button>
+                  </div>
                 </header>
                 <main className="content">
                   <Routes>
@@ -258,6 +281,7 @@ export default function App() {
                     <Route path="/ssl" element={<SSLPage />} />
                     <Route path="/config" element={<ConfigPage />} />
                     <Route path="/logs" element={<LogsPage />} />
+                    <Route path="/firewall" element={<FirewallPage />} />
                     <Route path="/users" element={<UsersPage currentUser={user} />} />
                   </Routes>
                 </main>

@@ -1,0 +1,659 @@
+package handlers
+
+import (
+	"fmt"
+	"net"
+	"net/http"
+	"strconv"
+	"strings"
+
+	"github.com/google/uuid"
+	"github.com/nginx-proxy-waf/api/internal/db"
+	"github.com/nginx-proxy-waf/api/internal/fwagent"
+	"github.com/nginx-proxy-waf/api/internal/models"
+)
+
+// FirewallHandler — host firewall desired state + agent apply (REQ-FW-*, REQ-API-016).
+type FirewallHandler struct {
+	Store  *db.Store
+	Agent  *fwagent.Client
+}
+
+func (h *FirewallHandler) Status(w http.ResponseWriter, r *http.Request) {
+	if h.Agent == nil {
+		WriteJSON(w, http.StatusOK, map[string]any{
+			"configured": false, "active": false, "backend": "none",
+			"detail": "FIREWALL_AGENT_URL/TOKEN not set",
+		})
+		return
+	}
+	st, err := h.Agent.Status(r.Context())
+	if err != nil {
+		WriteJSON(w, http.StatusOK, map[string]any{
+			"configured": true, "reachable": false, "active": false, "backend": "unknown", "detail": err.Error(),
+		})
+		return
+	}
+	WriteJSON(w, http.StatusOK, map[string]any{
+		"configured": true, "reachable": true,
+		"ok": st.OK, "active": st.Active, "nsp_active": st.NspActive,
+		"backend": st.Backend, "detail": st.Detail,
+	})
+}
+
+func (h *FirewallHandler) LiveRules(w http.ResponseWriter, r *http.Request) {
+	if h.Agent == nil {
+		WriteError(w, http.StatusServiceUnavailable, "unavailable", "firewall agent not configured")
+		return
+	}
+	rr, err := h.Agent.Rules(r.Context())
+	if err != nil {
+		WriteError(w, http.StatusBadGateway, "agent_error", err.Error())
+		return
+	}
+	WriteJSON(w, http.StatusOK, rr)
+}
+
+func (h *FirewallHandler) ImportLive(w http.ResponseWriter, r *http.Request) {
+	if h.Agent == nil {
+		WriteError(w, http.StatusServiceUnavailable, "unavailable", "firewall agent not configured")
+		return
+	}
+	rr, err := h.Agent.Rules(r.Context())
+	if err != nil {
+		WriteError(w, http.StatusBadGateway, "agent_error", err.Error())
+		return
+	}
+	var rules []models.FWRule
+	for i, n := range rr.Rules {
+		rules = append(rules, normalizedToRule(n, i+1))
+	}
+	if err := h.Store.ReplaceFWRules(r.Context(), rules); err != nil {
+		WriteError(w, http.StatusInternalServerError, "internal", "import failed")
+		return
+	}
+	writeAudit(h.Store, r, "firewall.import", "firewall", rr.Backend, map[string]any{"count": len(rules)})
+	WriteJSON(w, http.StatusOK, map[string]any{"imported": len(rules), "backend": rr.Backend})
+}
+
+func normalizedToRule(n models.FWNormalizedRule, pri int) models.FWRule {
+	r := models.FWRule{
+		Name: fmt.Sprintf("imported-%d", pri), Enabled: true, Priority: pri * 10,
+		Action: n.Action, Direction: n.Direction, Protocol: n.Protocol,
+		SourceKind: "any", DestKind: "any", PortKind: "any",
+		Interface: n.Interface, Comment: n.Comment, ImportedRaw: n.Raw,
+	}
+	if r.Action == "" {
+		r.Action = "accept"
+	}
+	if r.Direction == "" {
+		r.Direction = "in"
+	}
+	if r.Protocol == "" || r.Protocol == "*" {
+		r.Protocol = "any"
+	}
+	if s := strings.TrimSpace(n.Source); s != "" && s != "*" && s != "any" {
+		r.SourceKind, r.SourceValue = "cidr", s
+	}
+	if d := strings.TrimSpace(n.Destination); d != "" && d != "*" && d != "any" {
+		r.DestKind, r.DestValue = "cidr", d
+	}
+	if p := strings.TrimSpace(n.DPort); p != "" && p != "*" && p != "any" {
+		r.PortKind, r.PortValue = "port", p
+	}
+	return r
+}
+
+func (h *FirewallHandler) ListIPGroups(w http.ResponseWriter, r *http.Request) {
+	items, err := h.Store.ListFWIPGroups(r.Context())
+	if err != nil {
+		WriteError(w, http.StatusInternalServerError, "internal", "list failed")
+		return
+	}
+	if items == nil {
+		items = []models.FWIPGroup{}
+	}
+	WriteJSON(w, http.StatusOK, map[string]any{"items": items})
+}
+
+func (h *FirewallHandler) CreateIPGroup(w http.ResponseWriter, r *http.Request) {
+	var body models.FWIPGroup
+	if err := DecodeJSON(r, &body); err != nil {
+		WriteError(w, http.StatusBadRequest, "validation_failed", "invalid json")
+		return
+	}
+	body.Name = strings.TrimSpace(body.Name)
+	if body.Name == "" {
+		WriteError(w, http.StatusBadRequest, "validation_failed", "name required")
+		return
+	}
+	if err := validateCIDRs(body.Members); err != nil {
+		WriteError(w, http.StatusBadRequest, "validation_failed", err.Error())
+		return
+	}
+	created, err := h.Store.CreateFWIPGroup(r.Context(), body)
+	if err != nil {
+		WriteError(w, http.StatusBadRequest, "validation_failed", err.Error())
+		return
+	}
+	writeAudit(h.Store, r, "firewall.ip_group.create", "fw_ip_group", created.ID.String(), nil)
+	WriteJSON(w, http.StatusCreated, created)
+}
+
+func (h *FirewallHandler) UpdateIPGroup(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(r.PathValue("id"))
+	if err != nil {
+		WriteError(w, http.StatusBadRequest, "validation_failed", "invalid id")
+		return
+	}
+	var body models.FWIPGroup
+	if err := DecodeJSON(r, &body); err != nil {
+		WriteError(w, http.StatusBadRequest, "validation_failed", "invalid json")
+		return
+	}
+	body.ID = id
+	body.Name = strings.TrimSpace(body.Name)
+	if err := validateCIDRs(body.Members); err != nil {
+		WriteError(w, http.StatusBadRequest, "validation_failed", err.Error())
+		return
+	}
+	updated, err := h.Store.UpdateFWIPGroup(r.Context(), body)
+	if err == db.ErrNotFound {
+		WriteError(w, http.StatusNotFound, "not_found", "not found")
+		return
+	}
+	if err != nil {
+		WriteError(w, http.StatusBadRequest, "validation_failed", err.Error())
+		return
+	}
+	writeAudit(h.Store, r, "firewall.ip_group.update", "fw_ip_group", id.String(), nil)
+	WriteJSON(w, http.StatusOK, updated)
+}
+
+func (h *FirewallHandler) DeleteIPGroup(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(r.PathValue("id"))
+	if err != nil {
+		WriteError(w, http.StatusBadRequest, "validation_failed", "invalid id")
+		return
+	}
+	if err := h.Store.DeleteFWIPGroup(r.Context(), id); err == db.ErrNotFound {
+		WriteError(w, http.StatusNotFound, "not_found", "not found")
+		return
+	} else if err != nil {
+		WriteError(w, http.StatusConflict, "conflict", "group in use or delete failed")
+		return
+	}
+	writeAudit(h.Store, r, "firewall.ip_group.delete", "fw_ip_group", id.String(), nil)
+	WriteJSON(w, http.StatusOK, map[string]any{"ok": true})
+}
+
+func (h *FirewallHandler) ListPortGroups(w http.ResponseWriter, r *http.Request) {
+	items, err := h.Store.ListFWPortGroups(r.Context())
+	if err != nil {
+		WriteError(w, http.StatusInternalServerError, "internal", "list failed")
+		return
+	}
+	if items == nil {
+		items = []models.FWPortGroup{}
+	}
+	WriteJSON(w, http.StatusOK, map[string]any{"items": items})
+}
+
+func (h *FirewallHandler) CreatePortGroup(w http.ResponseWriter, r *http.Request) {
+	var body models.FWPortGroup
+	if err := DecodeJSON(r, &body); err != nil {
+		WriteError(w, http.StatusBadRequest, "validation_failed", "invalid json")
+		return
+	}
+	body.Name = strings.TrimSpace(body.Name)
+	if body.Name == "" {
+		WriteError(w, http.StatusBadRequest, "validation_failed", "name required")
+		return
+	}
+	if body.Protocol == "" {
+		body.Protocol = "tcp"
+	}
+	if err := validatePorts(body.Ports); err != nil {
+		WriteError(w, http.StatusBadRequest, "validation_failed", err.Error())
+		return
+	}
+	created, err := h.Store.CreateFWPortGroup(r.Context(), body)
+	if err != nil {
+		WriteError(w, http.StatusBadRequest, "validation_failed", err.Error())
+		return
+	}
+	writeAudit(h.Store, r, "firewall.port_group.create", "fw_port_group", created.ID.String(), nil)
+	WriteJSON(w, http.StatusCreated, created)
+}
+
+func (h *FirewallHandler) UpdatePortGroup(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(r.PathValue("id"))
+	if err != nil {
+		WriteError(w, http.StatusBadRequest, "validation_failed", "invalid id")
+		return
+	}
+	var body models.FWPortGroup
+	if err := DecodeJSON(r, &body); err != nil {
+		WriteError(w, http.StatusBadRequest, "validation_failed", "invalid json")
+		return
+	}
+	body.ID = id
+	if err := validatePorts(body.Ports); err != nil {
+		WriteError(w, http.StatusBadRequest, "validation_failed", err.Error())
+		return
+	}
+	updated, err := h.Store.UpdateFWPortGroup(r.Context(), body)
+	if err == db.ErrNotFound {
+		WriteError(w, http.StatusNotFound, "not_found", "not found")
+		return
+	}
+	if err != nil {
+		WriteError(w, http.StatusBadRequest, "validation_failed", err.Error())
+		return
+	}
+	writeAudit(h.Store, r, "firewall.port_group.update", "fw_port_group", id.String(), nil)
+	WriteJSON(w, http.StatusOK, updated)
+}
+
+func (h *FirewallHandler) DeletePortGroup(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(r.PathValue("id"))
+	if err != nil {
+		WriteError(w, http.StatusBadRequest, "validation_failed", "invalid id")
+		return
+	}
+	if err := h.Store.DeleteFWPortGroup(r.Context(), id); err == db.ErrNotFound {
+		WriteError(w, http.StatusNotFound, "not_found", "not found")
+		return
+	} else if err != nil {
+		WriteError(w, http.StatusConflict, "conflict", "group in use or delete failed")
+		return
+	}
+	writeAudit(h.Store, r, "firewall.port_group.delete", "fw_port_group", id.String(), nil)
+	WriteJSON(w, http.StatusOK, map[string]any{"ok": true})
+}
+
+func (h *FirewallHandler) ListRules(w http.ResponseWriter, r *http.Request) {
+	items, err := h.Store.ListFWRules(r.Context())
+	if err != nil {
+		WriteError(w, http.StatusInternalServerError, "internal", "list failed")
+		return
+	}
+	if items == nil {
+		items = []models.FWRule{}
+	}
+	WriteJSON(w, http.StatusOK, map[string]any{"items": items})
+}
+
+func (h *FirewallHandler) CreateRule(w http.ResponseWriter, r *http.Request) {
+	var body models.FWRule
+	if err := DecodeJSON(r, &body); err != nil {
+		WriteError(w, http.StatusBadRequest, "validation_failed", "invalid json")
+		return
+	}
+	if err := normalizeFWRule(&body); err != nil {
+		WriteError(w, http.StatusBadRequest, "validation_failed", err.Error())
+		return
+	}
+	created, err := h.Store.CreateFWRule(r.Context(), body)
+	if err != nil {
+		WriteError(w, http.StatusBadRequest, "validation_failed", err.Error())
+		return
+	}
+	writeAudit(h.Store, r, "firewall.rule.create", "fw_rule", created.ID.String(), nil)
+	WriteJSON(w, http.StatusCreated, created)
+}
+
+func (h *FirewallHandler) UpdateRule(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(r.PathValue("id"))
+	if err != nil {
+		WriteError(w, http.StatusBadRequest, "validation_failed", "invalid id")
+		return
+	}
+	var body models.FWRule
+	if err := DecodeJSON(r, &body); err != nil {
+		WriteError(w, http.StatusBadRequest, "validation_failed", "invalid json")
+		return
+	}
+	body.ID = id
+	if err := normalizeFWRule(&body); err != nil {
+		WriteError(w, http.StatusBadRequest, "validation_failed", err.Error())
+		return
+	}
+	updated, err := h.Store.UpdateFWRule(r.Context(), body)
+	if err == db.ErrNotFound {
+		WriteError(w, http.StatusNotFound, "not_found", "not found")
+		return
+	}
+	if err != nil {
+		WriteError(w, http.StatusBadRequest, "validation_failed", err.Error())
+		return
+	}
+	writeAudit(h.Store, r, "firewall.rule.update", "fw_rule", id.String(), nil)
+	WriteJSON(w, http.StatusOK, updated)
+}
+
+func (h *FirewallHandler) DeleteRule(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(r.PathValue("id"))
+	if err != nil {
+		WriteError(w, http.StatusBadRequest, "validation_failed", "invalid id")
+		return
+	}
+	if err := h.Store.DeleteFWRule(r.Context(), id); err == db.ErrNotFound {
+		WriteError(w, http.StatusNotFound, "not_found", "not found")
+		return
+	} else if err != nil {
+		WriteError(w, http.StatusInternalServerError, "internal", "delete failed")
+		return
+	}
+	writeAudit(h.Store, r, "firewall.rule.delete", "fw_rule", id.String(), nil)
+	WriteJSON(w, http.StatusOK, map[string]any{"ok": true})
+}
+
+type fwApplyBody struct {
+	ManagementCIDRs   []string `json:"management_cidrs"`
+	ManagementSSHPort string   `json:"management_ssh_port"`
+}
+
+func (h *FirewallHandler) Validate(w http.ResponseWriter, r *http.Request) {
+	h.runAgent(w, r, false)
+}
+
+func (h *FirewallHandler) Apply(w http.ResponseWriter, r *http.Request) {
+	h.runAgent(w, r, true)
+}
+
+func (h *FirewallHandler) runAgent(w http.ResponseWriter, r *http.Request, apply bool) {
+	if h.Agent == nil {
+		WriteError(w, http.StatusServiceUnavailable, "unavailable", "firewall agent not configured")
+		return
+	}
+	var body fwApplyBody
+	if r.Body != nil && r.ContentLength != 0 {
+		_ = DecodeJSON(r, &body)
+	}
+	norms, err := h.expandDesired(r)
+	if err != nil {
+		WriteError(w, http.StatusBadRequest, "validation_failed", err.Error())
+		return
+	}
+	req := fwagent.ApplyReq{
+		Rules: norms, ManagementCIDRs: body.ManagementCIDRs, ManagementSSHPort: body.ManagementSSHPort,
+	}
+	if apply {
+		out, err := h.Agent.Apply(r.Context(), req)
+		if err != nil {
+			WriteError(w, http.StatusBadGateway, "apply_failed", err.Error())
+			return
+		}
+		if raw, ok := out["snapshot_path"].(string); ok && raw != "" {
+			backend, _ := out["backend"].(string)
+			_, _ = h.Store.InsertFWSnapshot(r.Context(), backend, "last-good", raw)
+		}
+		writeAudit(h.Store, r, "firewall.apply", "firewall", "", map[string]any{"rules": len(norms)})
+		WriteJSON(w, http.StatusOK, out)
+		return
+	}
+	out, err := h.Agent.Validate(r.Context(), req)
+	if err != nil {
+		WriteError(w, http.StatusBadGateway, "validation_failed", err.Error())
+		return
+	}
+	WriteJSON(w, http.StatusOK, out)
+}
+
+func (h *FirewallHandler) Rollback(w http.ResponseWriter, r *http.Request) {
+	if h.Agent == nil {
+		WriteError(w, http.StatusServiceUnavailable, "unavailable", "firewall agent not configured")
+		return
+	}
+	out, err := h.Agent.Rollback(r.Context())
+	if err != nil {
+		WriteError(w, http.StatusBadGateway, "rollback_failed", err.Error())
+		return
+	}
+	writeAudit(h.Store, r, "firewall.rollback", "firewall", "", nil)
+	WriteJSON(w, http.StatusOK, out)
+}
+
+// Stop / Start / Restart / Reload — NSP policy lifecycle (REQ-FW-009).
+func (h *FirewallHandler) Stop(w http.ResponseWriter, r *http.Request) {
+	if h.Agent == nil {
+		WriteError(w, http.StatusServiceUnavailable, "unavailable", "firewall agent not configured")
+		return
+	}
+	out, err := h.Agent.Stop(r.Context())
+	if err != nil {
+		WriteError(w, http.StatusBadGateway, "stop_failed", err.Error())
+		return
+	}
+	writeAudit(h.Store, r, "firewall.stop", "firewall", "", nil)
+	WriteJSON(w, http.StatusOK, out)
+}
+
+func (h *FirewallHandler) Start(w http.ResponseWriter, r *http.Request) {
+	h.runLifecycle(w, r, "start")
+}
+
+func (h *FirewallHandler) Restart(w http.ResponseWriter, r *http.Request) {
+	h.runLifecycle(w, r, "restart")
+}
+
+func (h *FirewallHandler) Reload(w http.ResponseWriter, r *http.Request) {
+	h.runLifecycle(w, r, "reload")
+}
+
+func (h *FirewallHandler) runLifecycle(w http.ResponseWriter, r *http.Request, action string) {
+	if h.Agent == nil {
+		WriteError(w, http.StatusServiceUnavailable, "unavailable", "firewall agent not configured")
+		return
+	}
+	var body fwApplyBody
+	if r.Body != nil && r.ContentLength != 0 {
+		_ = DecodeJSON(r, &body)
+	}
+	norms, err := h.expandDesired(r)
+	if err != nil {
+		WriteError(w, http.StatusBadRequest, "validation_failed", err.Error())
+		return
+	}
+	req := fwagent.ApplyReq{
+		Rules: norms, ManagementCIDRs: body.ManagementCIDRs, ManagementSSHPort: body.ManagementSSHPort,
+	}
+	var out map[string]any
+	switch action {
+	case "start":
+		out, err = h.Agent.Start(r.Context(), req)
+	case "restart":
+		out, err = h.Agent.Restart(r.Context(), req)
+	case "reload":
+		out, err = h.Agent.Reload(r.Context(), req)
+	default:
+		WriteError(w, http.StatusBadRequest, "invalid", "unknown action")
+		return
+	}
+	if err != nil {
+		WriteError(w, http.StatusBadGateway, action+"_failed", err.Error())
+		return
+	}
+	writeAudit(h.Store, r, "firewall."+action, "firewall", "", map[string]any{"rules": len(norms)})
+	WriteJSON(w, http.StatusOK, out)
+}
+
+func (h *FirewallHandler) expandDesired(r *http.Request) ([]models.FWNormalizedRule, error) {
+	rules, err := h.Store.ListFWRules(r.Context())
+	if err != nil {
+		return nil, err
+	}
+	ips, err := h.Store.ListFWIPGroups(r.Context())
+	if err != nil {
+		return nil, err
+	}
+	ports, err := h.Store.ListFWPortGroups(r.Context())
+	if err != nil {
+		return nil, err
+	}
+	ipByID := map[uuid.UUID]models.FWIPGroup{}
+	for _, g := range ips {
+		ipByID[g.ID] = g
+	}
+	portByID := map[uuid.UUID]models.FWPortGroup{}
+	for _, g := range ports {
+		portByID[g.ID] = g
+	}
+	var out []models.FWNormalizedRule
+	for _, rule := range rules {
+		if !rule.Enabled {
+			continue
+		}
+		expanded, err := expandRule(rule, ipByID, portByID)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, expanded...)
+	}
+	return out, nil
+}
+
+func expandRule(rule models.FWRule, ips map[uuid.UUID]models.FWIPGroup, ports map[uuid.UUID]models.FWPortGroup) ([]models.FWNormalizedRule, error) {
+	sources, err := resolveAddrs(rule.SourceKind, rule.SourceValue, rule.SourceGroupID, ips)
+	if err != nil {
+		return nil, err
+	}
+	dests, err := resolveAddrs(rule.DestKind, rule.DestValue, rule.DestGroupID, ips)
+	if err != nil {
+		return nil, err
+	}
+	dports, err := resolvePorts(rule.PortKind, rule.PortValue, rule.PortGroupID, ports)
+	if err != nil {
+		return nil, err
+	}
+	var out []models.FWNormalizedRule
+	for _, s := range sources {
+		for _, d := range dests {
+			for _, p := range dports {
+				out = append(out, models.FWNormalizedRule{
+					Action: rule.Action, Direction: rule.Direction, Protocol: rule.Protocol,
+					Source: s, Destination: d, DPort: p, Interface: rule.Interface, Comment: rule.Comment,
+				})
+			}
+		}
+	}
+	return out, nil
+}
+
+func resolveAddrs(kind, value string, gid *uuid.UUID, ips map[uuid.UUID]models.FWIPGroup) ([]string, error) {
+	switch kind {
+	case "", "any":
+		return []string{"*"}, nil
+	case "cidr":
+		if err := validateCIDRs([]string{value}); err != nil {
+			return nil, err
+		}
+		return []string{value}, nil
+	case "group":
+		if gid == nil {
+			return nil, fmt.Errorf("source/dest group required")
+		}
+		g, ok := ips[*gid]
+		if !ok {
+			return nil, fmt.Errorf("unknown ip group")
+		}
+		if len(g.Members) == 0 {
+			return nil, fmt.Errorf("ip group %s empty", g.Name)
+		}
+		return g.Members, nil
+	default:
+		return nil, fmt.Errorf("invalid address kind")
+	}
+}
+
+func resolvePorts(kind, value string, gid *uuid.UUID, ports map[uuid.UUID]models.FWPortGroup) ([]string, error) {
+	switch kind {
+	case "", "any":
+		return []string{"*"}, nil
+	case "port":
+		if err := validatePorts([]string{value}); err != nil {
+			return nil, err
+		}
+		return []string{value}, nil
+	case "group":
+		if gid == nil {
+			return nil, fmt.Errorf("port group required")
+		}
+		g, ok := ports[*gid]
+		if !ok {
+			return nil, fmt.Errorf("unknown port group")
+		}
+		if len(g.Ports) == 0 {
+			return nil, fmt.Errorf("port group %s empty", g.Name)
+		}
+		return g.Ports, nil
+	default:
+		return nil, fmt.Errorf("invalid port kind")
+	}
+}
+
+func normalizeFWRule(r *models.FWRule) error {
+	r.Name = strings.TrimSpace(r.Name)
+	if r.Action != "accept" && r.Action != "drop" && r.Action != "reject" {
+		return fmt.Errorf("invalid action")
+	}
+	if r.Direction == "" {
+		r.Direction = "in"
+	}
+	if r.Protocol == "" {
+		r.Protocol = "any"
+	}
+	if r.SourceKind == "" {
+		r.SourceKind = "any"
+	}
+	if r.DestKind == "" {
+		r.DestKind = "any"
+	}
+	if r.PortKind == "" {
+		r.PortKind = "any"
+	}
+	if r.Priority == 0 {
+		r.Priority = 100
+	}
+	return nil
+}
+
+func validateCIDRs(members []string) error {
+	for _, m := range members {
+		m = strings.TrimSpace(m)
+		if m == "" {
+			continue
+		}
+		if ip := net.ParseIP(m); ip != nil {
+			continue
+		}
+		if _, _, err := net.ParseCIDR(m); err != nil {
+			return fmt.Errorf("invalid IP/CIDR %q", m)
+		}
+	}
+	return nil
+}
+
+func validatePorts(ports []string) error {
+	for _, p := range ports {
+		p = strings.TrimSpace(p)
+		if p == "" {
+			continue
+		}
+		parts := strings.Split(p, "-")
+		a, err := strconv.Atoi(parts[0])
+		if err != nil || a < 1 || a > 65535 {
+			return fmt.Errorf("invalid port %q", p)
+		}
+		if len(parts) == 2 {
+			b, err := strconv.Atoi(parts[1])
+			if err != nil || b < 1 || b > 65535 || b < a {
+				return fmt.Errorf("invalid port range %q", p)
+			}
+		} else if len(parts) != 1 {
+			return fmt.Errorf("invalid port %q", p)
+		}
+	}
+	return nil
+}

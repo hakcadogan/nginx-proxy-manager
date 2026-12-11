@@ -1,21 +1,22 @@
 # MASTER_PLAN.md — Nginx Security Platform
 
-**Aktif Aşama:** `PHASE_06_PRODUCTION` (**GATE_PASSED** — QA-010 sign-off bekliyor)  
-**Versiyon:** 1.8.0  
-**Tarih:** 2026-10-22  
-**Kapsam kaynağı:** `docs/REQUIREMENTS.md` (148 REQ)
+**Aktif Aşama:** `PHASE_07_FIREWALL` (**IN_PROGRESS** — kullanıcı onayı 2026-12-11)  
+**Önceki:** `PHASE_06_PRODUCTION` (**GATE_PASSED** — QA-010 sign-off bekliyor)  
+**Versiyon:** 1.9.1  
+**Tarih:** 2026-12-11  
+**Kapsam kaynağı:** `docs/REQUIREMENTS.md` (167 REQ)
 
 ## 1. Ürün hedefi
 
-Self-hosted **Nginx Reverse Proxy + Load Balancer + Web Security Platform**: domain/proxy yönetimi, SSL yaşam döngüsü, LB, ModSecurity/CRS WAF, CrowdSec IDS/IPS, rate limiting, Go API, React (TR/EN) panel, PostgreSQL/(Redis), RBAC, güvenli config pipeline, Docker Compose işletimi, gözlemlenebilirlik ve yedekleme.
+Self-hosted **Nginx Reverse Proxy + Load Balancer + Web Security Platform**: domain/proxy yönetimi, SSL yaşam döngüsü, LB, ModSecurity/CRS WAF, CrowdSec IDS/IPS, rate limiting, **Linux host firewall**, Go API, React (TR/EN) panel, PostgreSQL/(Redis), RBAC, güvenli config pipeline, Docker Compose işletimi, gözlemlenebilirlik ve yedekleme.
 
 ## 2. Aşama haritası
 
 ```
-P01 MVP ──► P02 SSL ──► P03 LB ──► P04 WAF ──► P05 IDS/IPS ──► P06 Production
-   │            │          │          │            │               │
-   └─ temel     └─ ACME    └─ pools   └─ ModSec    └─ CrowdSec     └─ sertleştirme
-      proxy+cfg    certs      health     CRS          bouncer         backup/E2E
+P01 MVP ──► P02 SSL ──► P03 LB ──► P04 WAF ──► P05 IDS/IPS ──► P06 Production ──► P07 Firewall
+   │            │          │          │            │               │                  │
+   └─ temel     └─ ACME    └─ pools   └─ ModSec    └─ CrowdSec     └─ sertleştirme    └─ host FW
+      proxy+cfg    certs      health     CRS          bouncer         backup/E2E         agent
 ```
 
 | Aşama | Dosya | Çıkış kapısı (özet) |
@@ -26,6 +27,7 @@ P01 MVP ──► P02 SSL ──► P03 LB ──► P04 WAF ──► P05 IDS/I
 | P04 | `PHASE_04_WAF.md` | ModSec+CRS, Detection/Blocking, exceptions, events |
 | P05 | `PHASE_05_IDS_IPS.md` | CrowdSec+bouncer, auto/manual ban, allow/deny |
 | P06 | `PHASE_06_PRODUCTION.md` | RBAC sert, metrics, backup/restore, upgrade, E2E sign-off |
+| P07 | `PHASE_07_FIREWALL.md` | Linux host FW tam yönetim; host binary agent; Admin yazma |
 
 ## 3. Bağımlılık kuralları
 
@@ -34,6 +36,7 @@ P01 MVP ──► P02 SSL ──► P03 LB ──► P04 WAF ──► P05 IDS/I
 - P04 özel nginx imajı gerektirir; P01’de düz nginx ile başlanabilir, P04’te imaj değişimi planlı migration.
 - P05 log acquisition için P01 access log yollarına ihtiyaç duyar.
 - P06 tüm kritik P01–P05 `VERIFIED` olmadan production checklist imzalanmaz.
+- P07, P01 auth/RBAC + çalışan API ve host erişimi gerektirir; Docker socket yasak; host’ta `firewall-agent` kurulumu şart.
 
 ## 4. Teknik riskler (gizlenmez)
 
@@ -57,6 +60,12 @@ P01 MVP ──► P02 SSL ──► P03 LB ──► P04 WAF ──► P05 IDS/I
 | RISK-16 | Boot-time HUP before CrowdSec signal handlers | exit 2 restart loop; agent unreachable | Entrypoint: copy overrides without HUP; agent `kill -HUP 1` only after stable | P05 |
 | RISK-17 | Access list peer mode + missing trusted_proxies / stale CF CIDRs | Yanlış 403 veya kenar bypass | UI uyarısı; Cloudflare preset pin + doküman; trusted_proxies hatırlatması | P06 |
 | RISK-18 | HSTS preload / includeSubDomains + HTTPS’siz alt domain | Alt domain erişim kaybı | UI HelpTip uyarısı; max-age=0 ile kapatma; preload yalnız includeSubDomains ile | P06 |
+| RISK-19 | Host firewall tam yönetim ile SSH / panel kilidi | Host erişim kaybı | Snapshot+rollback; management CIDR/SSH guard (FW-007); dry-run | P07 |
+| RISK-20 | Firewall backend çeşitliliği (nft/firewalld/ufw/iptables) | Eksik/yanlış apply | Adapter + detect; ilk hedef nftables/firewalld; belgele | P07 |
+| RISK-21 | API’den host netfilter çağrısı / Docker socket | RCE / host kaçışı | Yalnız host binary agent + token allowlist (FW-008) | P07 |
+| RISK-22 | Firewall agent `0.0.0.0:8092` (container erişimi) | Token brute / yanlış expose | Token zorunlu; 8092 publish etme; install runbook uyarısı | P07 |
+| RISK-23 | FW apply forward/input drop Docker bridge’i keser | API↔DB 503 / stack unhealthy | nft `inet nsp` only; forward policy accept + docker ifaces; rollback = delete table | P07 |
+| RISK-24 | Host `/var/log` RO mount + sshd collection hub 403 | SSH IDS idle / hub install fail | Dokümante; COLLECTIONS env; WSL’de auth.log yoksa idle OK | P05 |
 
 ## 5. Tanım: “bitti” (Definition of Done)
 
@@ -75,24 +84,25 @@ Kodlamaya geçiş: **kullanıcı onayı sonrası** ve yalnızca aktif aşama.
 
 ## 7. İzlenebilirlik
 
-- Tüm 146 REQ → en az bir PHASE dosyasında sahiplenilir (`REQ-QA-009`).
+- Tüm REQ’ler → en az bir PHASE dosyasında sahiplenilir (`REQ-QA-009`).
 - Bu MASTER_PLAN aşama kapılarını; PHASE dosyaları görev kırılımını tutar.
 - PHASE dosyalarında sahiplik listeleri **ellipsis kullanmadan** tek tek REQ ID içerir.
 
 ## 8. Onay kapısı
 
-**Durum:** P01 MVP kapısı **yeniden doğrulandı** (2026-10-22): compose healthy, gerçek proxy trafik, invalid conf preserve, `p01-gate.sh` + Playwright yeşil.  
-**Sonraki kapı:** Kullanıcı isterse P02+; bu oturumda diğer aşamalara geçilmedi.  
+**Durum:** P06 GATE_PASSED (QA-010 imza bekliyor). **P07 Firewall** planlandı (Linux, tam yönetim, host binary, Admin yazma); **aktif aşama hâlâ P06** — P07 kodu için ayrı onay gerekir.  
 **P01 mimari kilitleri:**
 1. Oturum: **HttpOnly cookie + CSRF** (JWT değil)
 2. Config agent: **ayrı binary**, shared volume; Docker socket yok
 3. Raw nginx snippet: **kapalı**
 4. Redis: P01’de **zorunlu** (session store)
+5. Host firewall: **firewall-agent host binary**; API’den netfilter yok (P07)
 
 ## 9. Değişiklik günlüğü
 
 | Tarih | Not |
 |-------|-----|
+| 2026-12-11 | P07 Firewall planı: REQ-FW-* / API-016 / UI-014; Linux + tam yönetim + host binary + Admin yazma |
 | 2026-10-22 | İlk master plan + 6 aşama + 146 REQ kataloğu |
 | 2026-10-22 | Kullanıcı onayı; P01 IN_PROGRESS; oturum/cookie+CSRF, config-agent, Redis zorunlu kilitlendi |
 | 2026-10-22 | P01 çekirdek implementasyon + compose smoke; E2E/CI/chaos kapıları açık |

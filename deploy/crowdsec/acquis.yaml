@@ -1,4 +1,4 @@
-# REQ-IDS-002 — nginx access log acquisition (NPM-style /data/logs/nginx)
+# REQ-IDS-002 — nginx access log acquisition (HTTP IDS)
 # Access only under proxy_host/; per-host error logs live in proxy_host_error/
 # and must not be fed to the nginx access parser (false scenarios).
 filenames:
@@ -7,3 +7,21 @@ filenames:
   - /data/logs/nginx/fallback_access.log
 labels:
   type: nginx
+---
+# REQ-IDS-020 — host auth / SSH (and similar) syslog acquisition
+# Host /var/log is mounted read-only at /host/var/log (see docker-compose).
+# Missing files are OK on lab/WSL; CrowdSec skips until present.
+filenames:
+  - /host/var/log/auth.log
+  - /host/var/log/secure
+  - /host/var/log/messages
+labels:
+  type: syslog
+---
+# Optional FTP daemon logs (present only if the host runs these services)
+filenames:
+  - /host/var/log/proftpd/proftpd.log
+  - /host/var/log/vsftpd.log
+  - /host/var/log/pure-ftpd/transfer.log
+labels:
+  type: syslog

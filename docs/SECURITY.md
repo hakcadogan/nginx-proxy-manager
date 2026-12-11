@@ -24,6 +24,8 @@
 | Secret’ları access/audit/app log’a yazma | Sızıntı |
 | Varsayılan zayıf admin parolası prod’da | Hesap ele geçirme |
 | CRS/WAF’ı “kapatıp unutma” production default | Korumasız kenar |
+| API container’dan host `nft`/`iptables`/keyfi firewall komutu | Host RCE / lockout |
+| Firewall agent’a Docker socket | Host kaçışı |
 
 ## 3. Kimlik ve erişim
 
@@ -31,8 +33,8 @@
 
 | Rol | Özet |
 |-----|------|
-| `Admin` | Kullanıcı, sistem ayarları, tüm mutasyonlar |
-| `Operator` | Proxy/SSL/LB/WAF/IDS operasyonları; kullanıcı yönetimi yok |
+| `Admin` | Kullanıcı, sistem ayarları, tüm mutasyonlar; **host firewall yazma** (P07) |
+| `Operator` | Proxy/SSL/LB/WAF/IDS operasyonları; kullanıcı yönetimi yok; firewall yazamaz |
 | `Viewer` | Salt okunur |
 
 ### Oturum
@@ -52,6 +54,8 @@
 - Operatör volume drop-in: yalnızca NPM uyumlu **allowlist dosya adları** (`REQ-PROXY-021`, `data/nginx/custom/*.conf` isimleri sabit); rastgele `*.conf` glob yok; apply sırasında silinmez; `nginx -t` fail → rollback.
 - Staging → validate → atomic publish.
 - Config agent ayrı binary: conf yazma, `nginx -t`, reload; **Docker socket yok** (P01 kilidi).
+- Firewall agent host binary: status/list/validate/apply/rollback/stop/start/restart/reload allowlist; **Docker socket yok**; token zorunlu (P07).
+- Firewall apply: last-good snapshot + rollback; yönetim CIDR/SSH kilidi koruması (`REQ-FW-007`).
 - Agent network: yalnızca control bridge; internet yok (mümkünse).
 - Redis P01’de session için zorunlu.
 

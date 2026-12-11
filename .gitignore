@@ -11,6 +11,8 @@ node_modules/
 apps/web/dist/
 apps/api/bin/
 apps/config-agent/bin/
+apps/firewall-agent/nsp-firewall-agent
+apps/firewall-agent/bin/
 **/coverage/
 *.exe
 *.test

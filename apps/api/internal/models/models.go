@@ -309,3 +309,61 @@ type AccessListItem struct {
 	Value        string    `json:"value"`     // IP or CIDR
 	SortOrder    int       `json:"sort_order"`
 }
+
+// Firewall IP/port groups and rules (REQ-FW-*, REQ-DATA-008).
+type FWIPGroup struct {
+	ID          uuid.UUID `json:"id"`
+	Name        string    `json:"name"`
+	Description string    `json:"description"`
+	Members     []string  `json:"members"`
+	CreatedAt   time.Time `json:"created_at"`
+	UpdatedAt   time.Time `json:"updated_at"`
+}
+
+type FWPortGroup struct {
+	ID          uuid.UUID `json:"id"`
+	Name        string    `json:"name"`
+	Description string    `json:"description"`
+	Protocol    string    `json:"protocol"` // tcp|udp|both
+	Ports       []string  `json:"ports"`    // "80", "8000-8010"
+	CreatedAt   time.Time `json:"created_at"`
+	UpdatedAt   time.Time `json:"updated_at"`
+}
+
+type FWRule struct {
+	ID            uuid.UUID  `json:"id"`
+	Name          string     `json:"name"`
+	Enabled       bool       `json:"enabled"`
+	Priority      int        `json:"priority"`
+	Action        string     `json:"action"`    // accept|drop|reject
+	Direction     string     `json:"direction"` // in|out|forward
+	Protocol      string     `json:"protocol"`  // any|tcp|udp|icmp
+	SourceKind    string     `json:"source_kind"`
+	SourceValue   string     `json:"source_value"`
+	SourceGroupID *uuid.UUID `json:"source_group_id,omitempty"`
+	DestKind      string     `json:"dest_kind"`
+	DestValue     string     `json:"dest_value"`
+	DestGroupID   *uuid.UUID `json:"dest_group_id,omitempty"`
+	PortKind      string     `json:"port_kind"`
+	PortValue     string     `json:"port_value"`
+	PortGroupID   *uuid.UUID `json:"port_group_id,omitempty"`
+	Interface     string     `json:"interface"`
+	Comment       string     `json:"comment"`
+	ImportedRaw   string     `json:"imported_raw,omitempty"`
+	CreatedAt     time.Time  `json:"created_at"`
+	UpdatedAt     time.Time  `json:"updated_at"`
+}
+
+// FWNormalizedRule is the agent wire format (REQ-FW-002/006).
+type FWNormalizedRule struct {
+	Action      string `json:"action"`
+	Direction   string `json:"direction"`
+	Protocol    string `json:"protocol"`
+	Source      string `json:"source"`
+	Destination string `json:"destination"`
+	DPort       string `json:"dport"`
+	SPort       string `json:"sport"`
+	Interface   string `json:"interface"`
+	Comment     string `json:"comment"`
+	Raw         string `json:"raw,omitempty"`
+}

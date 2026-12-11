@@ -12,8 +12,10 @@ const (
 	PermConfigWrite Permission = "config:write"
 	PermAuditRead   Permission = "audit:read"
 	PermUsersWrite  Permission = "users:write"
-	PermRateRead    Permission = "rate:read"
-	PermRateWrite   Permission = "rate:write"
+	PermRateRead     Permission = "rate:read"
+	PermRateWrite    Permission = "rate:write"
+	PermFirewallRead Permission = "firewall:read"
+	PermFirewallWrite Permission = "firewall:write"
 )
 
 var rolePermissions = map[models.Role]map[Permission]bool{
@@ -22,6 +24,7 @@ var rolePermissions = map[models.Role]map[Permission]bool{
 		PermConfigRead: true, PermConfigWrite: true,
 		PermAuditRead: true, PermUsersWrite: true,
 		PermRateRead: true, PermRateWrite: true,
+		PermFirewallRead: true, PermFirewallWrite: true,
 	},
 	models.RoleOperator: {
 		PermHostsRead: true, PermHostsWrite: true,

@@ -1,0 +1,21 @@
+[Unit]
+Description=NSP host firewall agent (REQ-FW-008)
+After=network.target
+Documentation=file:docs/runbooks/FIREWALL_AGENT.md
+
+[Service]
+Type=simple
+EnvironmentFile=-/etc/nsp/firewall-agent.env
+ExecStart=/usr/local/bin/nsp-firewall-agent
+Restart=on-failure
+RestartSec=3
+# CAP_NET_ADMIN required to manage host firewall
+AmbientCapabilities=CAP_NET_ADMIN CAP_NET_RAW
+CapabilityBoundingSet=CAP_NET_ADMIN CAP_NET_RAW
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/nsp/firewall
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

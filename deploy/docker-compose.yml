@@ -91,6 +91,11 @@ services:
       CROWDSEC_AGENT_URL: http://crowdsec:8091
       CROWDSEC_AGENT_TOKEN: ${CONFIG_AGENT_TOKEN:?set CONFIG_AGENT_TOKEN}
       IDS_FAIL_OPEN: ${IDS_FAIL_OPEN:-false}
+      # Host firewall-agent (REQ-FW-008); empty = panel shows not configured
+      FIREWALL_AGENT_URL: ${FIREWALL_AGENT_URL:-}
+      FIREWALL_AGENT_TOKEN: ${FIREWALL_AGENT_TOKEN:-}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     volumes:
       - nginx_conf_state:/var/lib/nsp
       - modsec_rules:/var/lib/nsp/modsec
@@ -129,7 +134,8 @@ services:
       dockerfile: deploy/docker/Dockerfile.crowdsec
     environment:
       TZ: ${TZ:-Europe/Istanbul}
-      COLLECTIONS: "crowdsecurity/nginx crowdsecurity/http-cve"
+      # HTTP IDS + host SSH/auth (REQ-IDS-010, REQ-IDS-020)
+      COLLECTIONS: ${CROWDSEC_COLLECTIONS:-crowdsecurity/nginx crowdsecurity/http-cve crowdsecurity/sshd}
       GID: "0"
       # Lab/self-hosted: Central API / hub CDN 403 olabiliyor; LAPI yerel çalışır
       DISABLE_ONLINE_API: "true"
@@ -139,6 +145,8 @@ services:
       CROWDSEC_AGENT_TOKEN: ${CONFIG_AGENT_TOKEN:?set CONFIG_AGENT_TOKEN}
     volumes:
       - ../data/logs/nginx:/data/logs/nginx:ro
+      # Host auth/syslog for SSH (and optional FTP) scenarios — read-only (REQ-IDS-020)
+      - ${HOST_LOG_DIR:-/var/log}:/host/var/log:ro
       - ../data/logs/crowdsec:/var/log/crowdsec
       - ../data/crowdsec/overrides:/nsp-overrides
       - crowdsec_data:/var/lib/crowdsec/data

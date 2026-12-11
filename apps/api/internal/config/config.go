@@ -34,9 +34,11 @@ type Config struct {
 	ModsecAuditLog     string
 	CrowdSecLAPIURL    string
 	CrowdSecBouncerKey string
-	CrowdSecAgentURL   string
-	CrowdSecAgentToken string
-	IDSFailOpen        bool
+	CrowdSecAgentURL     string
+	CrowdSecAgentToken   string
+	IDSFailOpen          bool
+	FirewallAgentURL     string
+	FirewallAgentToken   string
 }
 
 func Load() (Config, error) {
@@ -69,6 +71,8 @@ func Load() (Config, error) {
 		CrowdSecAgentURL:   getenv("CROWDSEC_AGENT_URL", "http://crowdsec:8091"),
 		CrowdSecAgentToken: getenv("CROWDSEC_AGENT_TOKEN", os.Getenv("CONFIG_AGENT_TOKEN")),
 		IDSFailOpen:        boolEnv("IDS_FAIL_OPEN", false),
+		FirewallAgentURL:   getenv("FIREWALL_AGENT_URL", ""),
+		FirewallAgentToken: os.Getenv("FIREWALL_AGENT_TOKEN"),
 	}
 	if cfg.DatabaseURL == "" {
 		return cfg, fmt.Errorf("DATABASE_URL is required")

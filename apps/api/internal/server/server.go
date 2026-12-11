@@ -10,6 +10,7 @@ import (
 	"github.com/nginx-proxy-waf/api/internal/config"
 	"github.com/nginx-proxy-waf/api/internal/crowdsec"
 	"github.com/nginx-proxy-waf/api/internal/db"
+	"github.com/nginx-proxy-waf/api/internal/fwagent"
 	"github.com/nginx-proxy-waf/api/internal/handlers"
 	"github.com/nginx-proxy-waf/api/internal/metrics"
 	"github.com/nginx-proxy-waf/api/internal/middleware"
@@ -51,6 +52,11 @@ func New(cfg config.Config, store *db.Store, sessions *auth.SessionStore, log *s
 		Store: store, Cfg: cfg,
 		Reopen: cfgH.ReopenLogs,
 	}
+	var fwClient *fwagent.Client
+	if cfg.FirewallAgentURL != "" && cfg.FirewallAgentToken != "" {
+		fwClient = fwagent.New(cfg.FirewallAgentURL, cfg.FirewallAgentToken)
+	}
+	fwH := &handlers.FirewallHandler{Store: store, Agent: fwClient}
 
 	authMW := &middleware.Auth{Sessions: sessions, Store: store, Cfg: cfg}
 	loginLimit := middleware.NewAPIRateLimit(30, time.Minute)
@@ -116,6 +122,30 @@ func New(cfg config.Config, store *db.Store, sessions *auth.SessionStore, log *s
 	mux.Handle("DELETE /api/v1/access-lists/{id}", protect(auth.PermHostsWrite, aclH.Delete))
 
 	mux.Handle("GET /api/v1/audit-logs", protect(auth.PermAuditRead, miscH.ListAudit))
+
+	// Host firewall (REQ-FW-*, REQ-API-016) — write Admin only
+	mux.Handle("GET /api/v1/firewall/status", protect(auth.PermFirewallRead, fwH.Status))
+	mux.Handle("GET /api/v1/firewall/live", protect(auth.PermFirewallRead, fwH.LiveRules))
+	mux.Handle("POST /api/v1/firewall/import", protect(auth.PermFirewallWrite, fwH.ImportLive))
+	mux.Handle("GET /api/v1/firewall/ip-groups", protect(auth.PermFirewallRead, fwH.ListIPGroups))
+	mux.Handle("POST /api/v1/firewall/ip-groups", protect(auth.PermFirewallWrite, fwH.CreateIPGroup))
+	mux.Handle("PATCH /api/v1/firewall/ip-groups/{id}", protect(auth.PermFirewallWrite, fwH.UpdateIPGroup))
+	mux.Handle("DELETE /api/v1/firewall/ip-groups/{id}", protect(auth.PermFirewallWrite, fwH.DeleteIPGroup))
+	mux.Handle("GET /api/v1/firewall/port-groups", protect(auth.PermFirewallRead, fwH.ListPortGroups))
+	mux.Handle("POST /api/v1/firewall/port-groups", protect(auth.PermFirewallWrite, fwH.CreatePortGroup))
+	mux.Handle("PATCH /api/v1/firewall/port-groups/{id}", protect(auth.PermFirewallWrite, fwH.UpdatePortGroup))
+	mux.Handle("DELETE /api/v1/firewall/port-groups/{id}", protect(auth.PermFirewallWrite, fwH.DeletePortGroup))
+	mux.Handle("GET /api/v1/firewall/rules", protect(auth.PermFirewallRead, fwH.ListRules))
+	mux.Handle("POST /api/v1/firewall/rules", protect(auth.PermFirewallWrite, fwH.CreateRule))
+	mux.Handle("PATCH /api/v1/firewall/rules/{id}", protect(auth.PermFirewallWrite, fwH.UpdateRule))
+	mux.Handle("DELETE /api/v1/firewall/rules/{id}", protect(auth.PermFirewallWrite, fwH.DeleteRule))
+	mux.Handle("POST /api/v1/firewall/validate", protect(auth.PermFirewallWrite, fwH.Validate))
+	mux.Handle("POST /api/v1/firewall/apply", protectIdem(auth.PermFirewallWrite, fwH.Apply))
+	mux.Handle("POST /api/v1/firewall/rollback", protectIdem(auth.PermFirewallWrite, fwH.Rollback))
+	mux.Handle("POST /api/v1/firewall/stop", protectIdem(auth.PermFirewallWrite, fwH.Stop))
+	mux.Handle("POST /api/v1/firewall/start", protectIdem(auth.PermFirewallWrite, fwH.Start))
+	mux.Handle("POST /api/v1/firewall/restart", protectIdem(auth.PermFirewallWrite, fwH.Restart))
+	mux.Handle("POST /api/v1/firewall/reload", protectIdem(auth.PermFirewallWrite, fwH.Reload))
 
 	mux.Handle("GET /api/v1/users", protect(auth.PermUsersWrite, userH.List))
 	mux.Handle("POST /api/v1/users", protect(auth.PermUsersWrite, userH.Create))

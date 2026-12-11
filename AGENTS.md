@@ -67,4 +67,4 @@ Bu adımlar atlanamaz. Önceki oturum bağlamı bu zorunluluğu kaldırmaz.
 | `docs/SECURITY.md` | Güvenlik politikası |
 | `docs/API.md` | API sözleşmesi özeti |
 | `plans/MASTER_PLAN.md` | Aşamalar ve bağımlılıklar |
-| `plans/PHASE_01_MVP.md` … `PHASE_06_PRODUCTION.md` | Aşama uygulama planları |
+| `plans/PHASE_01_MVP.md` … `PHASE_07_FIREWALL.md` | Aşama uygulama planları |

@@ -1,0 +1,641 @@
+import { FormEvent, useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { api } from "../api";
+import HelpTip from "../components/HelpTip";
+
+type Status = {
+  configured?: boolean;
+  reachable?: boolean;
+  active?: boolean;
+  nsp_active?: boolean;
+  backend?: string;
+  detail?: string;
+};
+
+type IPGroup = { id: string; name: string; description: string; members: string[] };
+type PortGroup = { id: string; name: string; description: string; protocol: string; ports: string[] };
+type FWRule = {
+  id: string;
+  name: string;
+  enabled: boolean;
+  priority: number;
+  action: string;
+  direction: string;
+  protocol: string;
+  source_kind: string;
+  source_value: string;
+  source_group_id?: string | null;
+  dest_kind: string;
+  dest_value: string;
+  dest_group_id?: string | null;
+  port_kind: string;
+  port_value: string;
+  port_group_id?: string | null;
+  interface: string;
+  comment: string;
+};
+
+type Tab = "rules" | "ip" | "ports";
+
+const emptyRule = (): Omit<FWRule, "id"> => ({
+  name: "",
+  enabled: true,
+  priority: 100,
+  action: "accept",
+  direction: "in",
+  protocol: "tcp",
+  source_kind: "any",
+  source_value: "",
+  dest_kind: "any",
+  dest_value: "",
+  port_kind: "any",
+  port_value: "",
+  interface: "",
+  comment: "",
+});
+
+export default function FirewallPage() {
+  const { t } = useTranslation();
+  const [tab, setTab] = useState<Tab>("rules");
+  const [status, setStatus] = useState<Status | null>(null);
+  const [rules, setRules] = useState<FWRule[]>([]);
+  const [ipGroups, setIPGroups] = useState<IPGroup[]>([]);
+  const [portGroups, setPortGroups] = useState<PortGroup[]>([]);
+  const [error, setError] = useState("");
+  const [ok, setOk] = useState("");
+  const [mgmtCIDRs, setMgmtCIDRs] = useState("127.0.0.1/32");
+  const [sshPort, setSshPort] = useState("22");
+  const [ruleForm, setRuleForm] = useState(emptyRule());
+  const [ipName, setIPName] = useState("");
+  const [ipMembers, setIPMembers] = useState("");
+  const [portName, setPortName] = useState("");
+  const [portProto, setPortProto] = useState("tcp");
+  const [portMembers, setPortMembers] = useState("");
+
+  async function refresh() {
+    const [st, r, ig, pg] = await Promise.all([
+      api<Status>("/api/v1/firewall/status"),
+      api<{ items: FWRule[] }>("/api/v1/firewall/rules"),
+      api<{ items: IPGroup[] }>("/api/v1/firewall/ip-groups"),
+      api<{ items: PortGroup[] }>("/api/v1/firewall/port-groups"),
+    ]);
+    setStatus(st);
+    setRules(r.items || []);
+    setIPGroups(ig.items || []);
+    setPortGroups(pg.items || []);
+  }
+
+  useEffect(() => {
+    refresh().catch((e) => setError(String(e.message || e)));
+  }, []);
+
+  async function importLive() {
+    setError("");
+    setOk("");
+    try {
+      const res = await api<{ imported: number; backend: string }>("/api/v1/firewall/import", {
+        method: "POST",
+        body: "{}",
+      });
+      setOk(t("fwImported", { count: res.imported, backend: res.backend }));
+      await refresh();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "error");
+    }
+  }
+
+  async function apply(validateOnly: boolean) {
+    setError("");
+    setOk("");
+    try {
+      const path = validateOnly ? "/api/v1/firewall/validate" : "/api/v1/firewall/apply";
+      const body = {
+        management_cidrs: mgmtCIDRs
+          .split(/[,;\s]+/)
+          .map((x) => x.trim())
+          .filter(Boolean),
+        management_ssh_port: sshPort || "22",
+      };
+      const res = await api<Record<string, unknown>>(path, {
+        method: "POST",
+        body: JSON.stringify(body),
+      });
+      setOk(validateOnly ? t("fwValidated") : t("fwApplied", { backend: String(res.backend || "") }));
+      if (!validateOnly) await refresh();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "error");
+    }
+  }
+
+  async function rollback() {
+    setError("");
+    setOk("");
+    try {
+      await api("/api/v1/firewall/rollback", { method: "POST", body: "{}" });
+      setOk(t("fwRolledBack"));
+      await refresh();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "error");
+    }
+  }
+
+  function mgmtBody() {
+    return JSON.stringify({
+      management_cidrs: mgmtCIDRs
+        .split(/[,;\s]+/)
+        .map((x) => x.trim())
+        .filter(Boolean),
+      management_ssh_port: sshPort || "22",
+    });
+  }
+
+  async function lifecycle(action: "stop" | "start" | "restart" | "reload") {
+    setError("");
+    setOk("");
+    try {
+      await api(`/api/v1/firewall/${action}`, {
+        method: "POST",
+        body: action === "stop" ? "{}" : mgmtBody(),
+      });
+      setOk(t(`fwLifecycle_${action}`));
+      await refresh();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "error");
+    }
+  }
+
+  async function saveRule(e: FormEvent) {
+    e.preventDefault();
+    setError("");
+    setOk("");
+    try {
+      const body = {
+        ...ruleForm,
+        source_group_id: ruleForm.source_kind === "group" && ruleForm.source_group_id ? ruleForm.source_group_id : null,
+        dest_group_id: ruleForm.dest_kind === "group" && ruleForm.dest_group_id ? ruleForm.dest_group_id : null,
+        port_group_id: ruleForm.port_kind === "group" && ruleForm.port_group_id ? ruleForm.port_group_id : null,
+      };
+      await api("/api/v1/firewall/rules", {
+        method: "POST",
+        body: JSON.stringify(body),
+      });
+      setRuleForm(emptyRule());
+      setOk(t("savedOk"));
+      await refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "error");
+    }
+  }
+
+  async function deleteRule(id: string) {
+    setError("");
+    try {
+      await api(`/api/v1/firewall/rules/${id}`, { method: "DELETE" });
+      await refresh();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "error");
+    }
+  }
+
+  async function saveIP(e: FormEvent) {
+    e.preventDefault();
+    setError("");
+    try {
+      await api("/api/v1/firewall/ip-groups", {
+        method: "POST",
+        body: JSON.stringify({
+          name: ipName.trim(),
+          description: "",
+          members: ipMembers.split(/[,;\s]+/).map((x) => x.trim()).filter(Boolean),
+        }),
+      });
+      setIPName("");
+      setIPMembers("");
+      setOk(t("savedOk"));
+      await refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "error");
+    }
+  }
+
+  async function deleteIP(id: string) {
+    try {
+      await api(`/api/v1/firewall/ip-groups/${id}`, { method: "DELETE" });
+      await refresh();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "error");
+    }
+  }
+
+  async function savePort(e: FormEvent) {
+    e.preventDefault();
+    setError("");
+    try {
+      await api("/api/v1/firewall/port-groups", {
+        method: "POST",
+        body: JSON.stringify({
+          name: portName.trim(),
+          protocol: portProto,
+          description: "",
+          ports: portMembers.split(/[,;\s]+/).map((x) => x.trim()).filter(Boolean),
+        }),
+      });
+      setPortName("");
+      setPortMembers("");
+      setOk(t("savedOk"));
+      await refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "error");
+    }
+  }
+
+  async function deletePort(id: string) {
+    try {
+      await api(`/api/v1/firewall/port-groups/${id}`, { method: "DELETE" });
+      await refresh();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "error");
+    }
+  }
+
+  const statusTone = (() => {
+    if (!status) return { cls: "off", label: t("loading") };
+    if (!status.configured) return { cls: "warn", label: t("fwNotConfigured") };
+    if (status.reachable === false || /401|unauthorized|unreach|error|fail/i.test(status.detail || "")) {
+      return { cls: "danger", label: status.detail || t("fwInactive") };
+    }
+    if (status.nsp_active) return { cls: "ok", label: t("fwNspOn") };
+    if (status.active) return { cls: "warn", label: t("fwNspOff") };
+    return { cls: "off", label: t("fwInactive") };
+  })();
+
+  return (
+    <div className="stack">
+      <div className="page-header">
+        <h1 className="heading-with-help">
+          {t("firewall")}
+          <HelpTip text={t("helpFirewall")} />
+        </h1>
+      </div>
+
+      <section className="panel stack">
+        <h2 className="fw-status-heading">
+          {t("fwStatus")}
+          <span className={`status-pill ${statusTone.cls}`} title={statusTone.label} aria-label={statusTone.label}>
+            <span className="dot" aria-hidden />
+          </span>
+        </h2>
+        <p className="muted" style={{ margin: 0 }}>
+          {status
+            ? `${status.configured ? t("fwConfigured") : t("fwNotConfigured")} · ${status.backend || "—"} · ${
+                status.active ? t("fwActive") : t("fwInactive")
+              } · ${status.nsp_active ? t("fwNspOn") : t("fwNspOff")}${status.detail ? ` · ${status.detail}` : ""}`
+            : t("loading")}
+        </p>
+        {status && !status.configured && (
+          <div className="callout">
+            <p style={{ margin: "0 0 0.5rem" }}>{t("fwInstallHint")}</p>
+            <pre className="code-block" style={{ margin: 0, whiteSpace: "pre-wrap" }}>
+              {t("fwInstallCmd")}
+            </pre>
+          </div>
+        )}
+        <div className="row" style={{ flexWrap: "wrap", gap: "0.65rem", alignItems: "flex-end" }}>
+          <div style={{ flex: 1, minWidth: "12rem" }}>
+            <label htmlFor="mgmt">{t("fwMgmtCIDRs")}</label>
+            <input id="mgmt" value={mgmtCIDRs} onChange={(e) => setMgmtCIDRs(e.target.value)} />
+          </div>
+          <div>
+            <label htmlFor="ssh">{t("fwSSHPort")}</label>
+            <input id="ssh" value={sshPort} onChange={(e) => setSshPort(e.target.value)} style={{ width: "5rem" }} />
+          </div>
+          <button type="button" className="secondary" onClick={() => void importLive()}>
+            {t("fwImport")}
+          </button>
+          <button type="button" className="secondary" onClick={() => void apply(true)}>
+            {t("validate")}
+          </button>
+          <button type="button" onClick={() => void apply(false)}>
+            {t("apply")}
+          </button>
+          <button type="button" className="secondary" onClick={() => void rollback()}>
+            {t("rollback")}
+          </button>
+        </div>
+        <div className="row" style={{ flexWrap: "wrap", gap: "0.5rem" }}>
+          <button type="button" className="secondary" onClick={() => void lifecycle("stop")}>
+            {t("fwStop")}
+          </button>
+          <button type="button" className="secondary" onClick={() => void lifecycle("start")}>
+            {t("fwStart")}
+          </button>
+          <button type="button" className="secondary" onClick={() => void lifecycle("restart")}>
+            {t("fwRestart")}
+          </button>
+          <button type="button" className="secondary" onClick={() => void lifecycle("reload")}>
+            {t("fwReload")}
+          </button>
+        </div>
+        <p className="field-hint">{t("fwApplyHint")}</p>
+        <p className="field-hint">{t("fwLifecycleHint")}</p>
+      </section>
+
+      {error && <div className="error">{error}</div>}
+      {ok && <div className="ok">{ok}</div>}
+
+      <div className="row" style={{ gap: "0.35rem" }}>
+        {(["rules", "ip", "ports"] as Tab[]).map((id) => (
+          <button
+            key={id}
+            type="button"
+            className={tab === id ? undefined : "secondary"}
+            onClick={() => setTab(id)}
+          >
+            {id === "rules" ? t("fwRules") : id === "ip" ? t("fwIPGroups") : t("fwPortGroups")}
+          </button>
+        ))}
+      </div>
+
+      {tab === "rules" && (
+        <div className="stack">
+          <section className="panel stack">
+            <h2 style={{ margin: 0 }}>{t("fwAddRule")}</h2>
+            <form className="stack" onSubmit={(e) => void saveRule(e)}>
+              <div>
+                <label htmlFor="rn">{t("name")}</label>
+                <input id="rn" value={ruleForm.name} onChange={(e) => setRuleForm({ ...ruleForm, name: e.target.value })} />
+              </div>
+              <div className="fw-rule-row">
+                <div>
+                  <label htmlFor="ra">{t("fwAction")}</label>
+                  <select id="ra" value={ruleForm.action} onChange={(e) => setRuleForm({ ...ruleForm, action: e.target.value })}>
+                    <option value="accept">accept</option>
+                    <option value="drop">drop</option>
+                    <option value="reject">reject</option>
+                  </select>
+                </div>
+                <div>
+                  <label htmlFor="rd">{t("fwDirection")}</label>
+                  <select id="rd" value={ruleForm.direction} onChange={(e) => setRuleForm({ ...ruleForm, direction: e.target.value })}>
+                    <option value="in">in</option>
+                    <option value="out">out</option>
+                    <option value="forward">forward</option>
+                  </select>
+                </div>
+                <div>
+                  <label htmlFor="rp">{t("fwProtocol")}</label>
+                  <select id="rp" value={ruleForm.protocol} onChange={(e) => setRuleForm({ ...ruleForm, protocol: e.target.value })}>
+                    <option value="any">any</option>
+                    <option value="tcp">tcp</option>
+                    <option value="udp">udp</option>
+                    <option value="icmp">icmp</option>
+                  </select>
+                </div>
+                <div className="fw-rule-narrow">
+                  <label htmlFor="rpri">{t("fwPriority")}</label>
+                  <input
+                    id="rpri"
+                    type="number"
+                    value={ruleForm.priority}
+                    onChange={(e) => setRuleForm({ ...ruleForm, priority: Number(e.target.value) })}
+                  />
+                </div>
+                <div>
+                  <label htmlFor="rsk">{t("fwSource")}</label>
+                  <select
+                    id="rsk"
+                    value={ruleForm.source_kind}
+                    onChange={(e) => setRuleForm({ ...ruleForm, source_kind: e.target.value })}
+                  >
+                    <option value="any">{t("all")}</option>
+                    <option value="cidr">CIDR</option>
+                    <option value="group">{t("fwIPGroups")}</option>
+                  </select>
+                </div>
+                {ruleForm.source_kind === "cidr" && (
+                  <div className="fw-rule-grow">
+                    <label htmlFor="rsv">CIDR</label>
+                    <input id="rsv" value={ruleForm.source_value} onChange={(e) => setRuleForm({ ...ruleForm, source_value: e.target.value })} />
+                  </div>
+                )}
+                {ruleForm.source_kind === "group" && (
+                  <div className="fw-rule-grow">
+                    <label htmlFor="rsg">{t("fwIPGroups")}</label>
+                    <select
+                      id="rsg"
+                      value={ruleForm.source_group_id || ""}
+                      onChange={(e) => setRuleForm({ ...ruleForm, source_group_id: e.target.value || null })}
+                    >
+                      <option value="">—</option>
+                      {ipGroups.map((g) => (
+                        <option key={g.id} value={g.id}>
+                          {g.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+                <div>
+                  <label htmlFor="rpk">{t("fwPort")}</label>
+                  <select id="rpk" value={ruleForm.port_kind} onChange={(e) => setRuleForm({ ...ruleForm, port_kind: e.target.value })}>
+                    <option value="any">{t("all")}</option>
+                    <option value="port">{t("fwPort")}</option>
+                    <option value="group">{t("fwPortGroups")}</option>
+                  </select>
+                </div>
+                {ruleForm.port_kind === "port" && (
+                  <div className="fw-rule-narrow">
+                    <label htmlFor="rpv">{t("fwPort")}</label>
+                    <input id="rpv" value={ruleForm.port_value} onChange={(e) => setRuleForm({ ...ruleForm, port_value: e.target.value })} />
+                  </div>
+                )}
+                {ruleForm.port_kind === "group" && (
+                  <div className="fw-rule-grow">
+                    <label htmlFor="rpg">{t("fwPortGroups")}</label>
+                    <select
+                      id="rpg"
+                      value={ruleForm.port_group_id || ""}
+                      onChange={(e) => setRuleForm({ ...ruleForm, port_group_id: e.target.value || null })}
+                    >
+                      <option value="">—</option>
+                      {portGroups.map((g) => (
+                        <option key={g.id} value={g.id}>
+                          {g.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+                <label className="check-row fw-rule-check">
+                  <input
+                    type="checkbox"
+                    checked={ruleForm.enabled}
+                    onChange={(e) => setRuleForm({ ...ruleForm, enabled: e.target.checked })}
+                  />
+                  {t("enabled")}
+                </label>
+                <button type="submit">{t("save")}</button>
+              </div>
+            </form>
+          </section>
+          <section className="panel stack">
+            <h2 style={{ margin: 0 }}>{t("fwRules")}</h2>
+            <div className="table-wrap">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>{t("fwPriority")}</th>
+                    <th>{t("name")}</th>
+                    <th>{t("fwAction")}</th>
+                    <th>{t("fwSource")}</th>
+                    <th>{t("fwPort")}</th>
+                    <th>{t("actions")}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rules.length === 0 && (
+                    <tr>
+                      <td colSpan={6} className="muted">
+                        {t("fwRulesEmpty")}
+                      </td>
+                    </tr>
+                  )}
+                  {rules.map((r) => (
+                    <tr key={r.id}>
+                      <td>{r.priority}</td>
+                      <td>
+                        {r.name || "—"} {!r.enabled && <span className="muted">({t("disabled")})</span>}
+                      </td>
+                      <td>
+                        <code>{r.action}</code>/{r.direction}/{r.protocol}
+                      </td>
+                      <td>
+                        {r.source_kind === "group"
+                          ? ipGroups.find((g) => g.id === r.source_group_id)?.name || "group"
+                          : r.source_kind === "cidr"
+                            ? r.source_value
+                            : "*"}
+                      </td>
+                      <td>
+                        {r.port_kind === "group"
+                          ? portGroups.find((g) => g.id === r.port_group_id)?.name || "group"
+                          : r.port_kind === "port"
+                            ? r.port_value
+                            : "*"}
+                      </td>
+                      <td>
+                        <button type="button" className="ghost" onClick={() => void deleteRule(r.id)}>
+                          {t("delete")}
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+      )}
+
+      {tab === "ip" && (
+        <div className="grid two">
+          <section className="panel stack">
+            <form className="stack" onSubmit={(e) => void saveIP(e)}>
+              <div>
+                <label htmlFor="ipn">{t("name")}</label>
+                <input id="ipn" value={ipName} onChange={(e) => setIPName(e.target.value)} required />
+              </div>
+              <div>
+                <label htmlFor="ipm">{t("fwMembers")}</label>
+                <textarea id="ipm" rows={4} value={ipMembers} onChange={(e) => setIPMembers(e.target.value)} />
+                <p className="field-hint">{t("fwMembersHint")}</p>
+              </div>
+              <button type="submit">{t("save")}</button>
+            </form>
+          </section>
+          <section className="panel stack">
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>{t("name")}</th>
+                  <th>{t("fwMembers")}</th>
+                  <th>{t("actions")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {ipGroups.map((g) => (
+                  <tr key={g.id}>
+                    <td>{g.name}</td>
+                    <td>
+                      <code>{(g.members || []).join(", ")}</code>
+                    </td>
+                    <td>
+                      <button type="button" className="ghost" onClick={() => void deleteIP(g.id)}>
+                        {t("delete")}
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </section>
+        </div>
+      )}
+
+      {tab === "ports" && (
+        <div className="grid two">
+          <section className="panel stack">
+            <form className="stack" onSubmit={(e) => void savePort(e)}>
+              <div>
+                <label htmlFor="pn">{t("name")}</label>
+                <input id="pn" value={portName} onChange={(e) => setPortName(e.target.value)} required />
+              </div>
+              <div>
+                <label htmlFor="pp">{t("fwProtocol")}</label>
+                <select id="pp" value={portProto} onChange={(e) => setPortProto(e.target.value)}>
+                  <option value="tcp">tcp</option>
+                  <option value="udp">udp</option>
+                  <option value="both">both</option>
+                </select>
+              </div>
+              <div>
+                <label htmlFor="pm">{t("fwPorts")}</label>
+                <textarea id="pm" rows={3} value={portMembers} onChange={(e) => setPortMembers(e.target.value)} />
+                <p className="field-hint">{t("fwPortsHint")}</p>
+              </div>
+              <button type="submit">{t("save")}</button>
+            </form>
+          </section>
+          <section className="panel stack">
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>{t("name")}</th>
+                  <th>{t("fwProtocol")}</th>
+                  <th>{t("fwPorts")}</th>
+                  <th>{t("actions")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {portGroups.map((g) => (
+                  <tr key={g.id}>
+                    <td>{g.name}</td>
+                    <td>{g.protocol}</td>
+                    <td>
+                      <code>{(g.ports || []).join(", ")}</code>
+                    </td>
+                    <td>
+                      <button type="button" className="ghost" onClick={() => void deletePort(g.id)}>
+                        {t("delete")}
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </section>
+        </div>
+      )}
+    </div>
+  );
+}

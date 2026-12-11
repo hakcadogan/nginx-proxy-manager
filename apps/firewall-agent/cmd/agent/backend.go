@@ -1,0 +1,582 @@
+package main
+
+import (
+	"fmt"
+	"net"
+	"os"
+	"os/exec"
+	"regexp"
+	"strconv"
+	"strings"
+)
+
+var (
+	cidrRe  = regexp.MustCompile(`^(\d{1,3}\.){3}\d{1,3}(/\d{1,2})?$|^[0-9a-fA-F:]+(/\d{1,3})?$`)
+	portRe  = regexp.MustCompile(`^\d{1,5}(-\d{1,5})?$`)
+	ifaceRe = regexp.MustCompile(`^[A-Za-z0-9._-]{0,32}$`)
+)
+
+func validateRules(req applyReq) error {
+	sshPort := strings.TrimSpace(req.ManagementSSHPort)
+	if sshPort == "" {
+		sshPort = "22"
+	}
+	if !portRe.MatchString(sshPort) {
+		return fmt.Errorf("invalid management_ssh_port")
+	}
+	for i, r := range req.Rules {
+		if r.Action != "accept" && r.Action != "drop" && r.Action != "reject" {
+			return fmt.Errorf("rule %d: invalid action", i)
+		}
+		if r.Direction != "in" && r.Direction != "out" && r.Direction != "forward" {
+			return fmt.Errorf("rule %d: invalid direction", i)
+		}
+		switch r.Protocol {
+		case "any", "tcp", "udp", "icmp", "":
+		default:
+			return fmt.Errorf("rule %d: invalid protocol", i)
+		}
+		for _, field := range []string{r.Source, r.Destination} {
+			if field == "" || field == "*" || field == "any" {
+				continue
+			}
+			if !cidrRe.MatchString(field) {
+				if ip := net.ParseIP(field); ip == nil {
+					return fmt.Errorf("rule %d: invalid address %q", i, field)
+				}
+			}
+		}
+		for _, p := range []string{r.DPort, r.SPort} {
+			if p == "" || p == "*" || p == "any" {
+				continue
+			}
+			if !portRe.MatchString(p) {
+				return fmt.Errorf("rule %d: invalid port %q", i, p)
+			}
+			if err := checkPortRange(p); err != nil {
+				return fmt.Errorf("rule %d: %w", i, err)
+			}
+		}
+		if !ifaceRe.MatchString(r.Interface) {
+			return fmt.Errorf("rule %d: invalid interface", i)
+		}
+	}
+	// Management lockout guard (REQ-FW-007): require accept for SSH from each management CIDR.
+	if len(req.ManagementCIDRs) > 0 {
+		for _, cidr := range req.ManagementCIDRs {
+			cidr = strings.TrimSpace(cidr)
+			if cidr == "" {
+				continue
+			}
+			if !hasManagementAllow(req.Rules, cidr, sshPort) {
+				return fmt.Errorf("management lockout: missing accept for SSH %s from %s", sshPort, cidr)
+			}
+		}
+	}
+	return nil
+}
+
+func checkPortRange(p string) error {
+	parts := strings.Split(p, "-")
+	a, err := strconv.Atoi(parts[0])
+	if err != nil || a < 1 || a > 65535 {
+		return fmt.Errorf("invalid port")
+	}
+	if len(parts) == 2 {
+		b, err := strconv.Atoi(parts[1])
+		if err != nil || b < 1 || b > 65535 || b < a {
+			return fmt.Errorf("invalid port range")
+		}
+	}
+	return nil
+}
+
+func hasManagementAllow(rules []rule, cidr, sshPort string) bool {
+	for _, r := range rules {
+		if !rEnabledAction(r, "accept") {
+			continue
+		}
+		if r.Direction != "in" && r.Direction != "" {
+			continue
+		}
+		proto := r.Protocol
+		if proto != "" && proto != "any" && proto != "tcp" {
+			continue
+		}
+		src := normAny(r.Source)
+		if src != "*" && src != cidr {
+			continue
+		}
+		dp := normAny(r.DPort)
+		if dp == "*" || dp == sshPort || portCovers(dp, sshPort) {
+			return true
+		}
+	}
+	return false
+}
+
+func rEnabledAction(r rule, action string) bool {
+	return r.Action == action
+}
+
+func normAny(s string) string {
+	s = strings.TrimSpace(s)
+	if s == "" || s == "any" {
+		return "*"
+	}
+	return s
+}
+
+func portCovers(spec, port string) bool {
+	if !strings.Contains(spec, "-") {
+		return spec == port
+	}
+	parts := strings.Split(spec, "-")
+	a, _ := strconv.Atoi(parts[0])
+	b, _ := strconv.Atoi(parts[1])
+	p, _ := strconv.Atoi(port)
+	return p >= a && p <= b
+}
+
+func listRules(backend string) ([]rule, string, error) {
+	switch backend {
+	case "nftables":
+		out, err := exec.Command("nft", "-a", "list", "ruleset").CombinedOutput()
+		raw := string(out)
+		if err != nil {
+			return nil, raw, fmt.Errorf("nft list: %w (%s)", err, raw)
+		}
+		return parseNftList(raw), raw, nil
+	case "iptables":
+		out, err := exec.Command("iptables-save").CombinedOutput()
+		raw := string(out)
+		if err != nil {
+			return nil, raw, err
+		}
+		return parseIptablesSave(raw), raw, nil
+	case "ufw":
+		out, err := exec.Command("ufw", "status", "verbose").CombinedOutput()
+		raw := string(out)
+		if err != nil {
+			return nil, raw, err
+		}
+		return parseUFW(raw), raw, nil
+	case "firewalld":
+		out, err := exec.Command("firewall-cmd", "--list-all").CombinedOutput()
+		raw := string(out)
+		if err != nil {
+			return nil, raw, err
+		}
+		return parseFirewalld(raw), raw, nil
+	default:
+		return nil, "", fmt.Errorf("unsupported backend %q", backend)
+	}
+}
+
+func parseNftList(raw string) []rule {
+	var rules []rule
+	for _, line := range strings.Split(raw, "\n") {
+		t := strings.TrimSpace(line)
+		if t == "" || strings.HasPrefix(t, "table ") || strings.HasPrefix(t, "chain ") || t == "}" {
+			continue
+		}
+		if strings.Contains(t, "accept") || strings.Contains(t, "drop") || strings.Contains(t, "reject") {
+			r := rule{Raw: t, Direction: "in", Protocol: "any", Source: "*", Destination: "*", DPort: "*", Action: "accept"}
+			if strings.Contains(t, " drop") || strings.HasSuffix(t, "drop") {
+				r.Action = "drop"
+			} else if strings.Contains(t, "reject") {
+				r.Action = "reject"
+			}
+			if strings.Contains(t, "tcp") {
+				r.Protocol = "tcp"
+			} else if strings.Contains(t, "udp") {
+				r.Protocol = "udp"
+			} else if strings.Contains(t, "icmp") {
+				r.Protocol = "icmp"
+			}
+			rules = append(rules, r)
+		}
+	}
+	return rules
+}
+
+func parseIptablesSave(raw string) []rule {
+	var rules []rule
+	chain := ""
+	for _, line := range strings.Split(raw, "\n") {
+		t := strings.TrimSpace(line)
+		if strings.HasPrefix(t, "*") || t == "COMMIT" || t == "" || strings.HasPrefix(t, "#") {
+			continue
+		}
+		if strings.HasPrefix(t, ":") {
+			continue
+		}
+		if strings.HasPrefix(t, "-A ") {
+			fields := strings.Fields(t)
+			if len(fields) < 2 {
+				continue
+			}
+			chain = fields[1]
+			r := rule{Raw: t, Direction: mapChain(chain), Protocol: "any", Source: "*", Destination: "*", DPort: "*", Action: "accept"}
+			for i := 0; i < len(fields); i++ {
+				switch fields[i] {
+				case "-p":
+					if i+1 < len(fields) {
+						r.Protocol = fields[i+1]
+					}
+				case "-s":
+					if i+1 < len(fields) {
+						r.Source = fields[i+1]
+					}
+				case "-d":
+					if i+1 < len(fields) {
+						r.Destination = fields[i+1]
+					}
+				case "--dport":
+					if i+1 < len(fields) {
+						r.DPort = fields[i+1]
+					}
+				case "-j":
+					if i+1 < len(fields) {
+						j := strings.ToLower(fields[i+1])
+						switch j {
+						case "accept", "drop", "reject":
+							r.Action = j
+						default:
+							r.Action = "accept"
+							r.Comment = j
+						}
+					}
+				case "-i":
+					if i+1 < len(fields) {
+						r.Interface = fields[i+1]
+					}
+				}
+			}
+			rules = append(rules, r)
+		}
+	}
+	return rules
+}
+
+func mapChain(c string) string {
+	switch c {
+	case "INPUT":
+		return "in"
+	case "OUTPUT":
+		return "out"
+	case "FORWARD":
+		return "forward"
+	default:
+		return "in"
+	}
+}
+
+func parseUFW(raw string) []rule {
+	var rules []rule
+	for _, line := range strings.Split(raw, "\n") {
+		t := strings.TrimSpace(line)
+		if t == "" || strings.HasPrefix(t, "Status:") || strings.HasPrefix(t, "To") || strings.HasPrefix(t, "--") {
+			continue
+		}
+		low := strings.ToLower(t)
+		r := rule{Raw: t, Direction: "in", Protocol: "any", Source: "*", Destination: "*", DPort: "*", Action: "accept"}
+		if strings.Contains(low, "deny") || strings.Contains(low, "reject") {
+			if strings.Contains(low, "reject") {
+				r.Action = "reject"
+			} else {
+				r.Action = "drop"
+			}
+		}
+		rules = append(rules, r)
+	}
+	return rules
+}
+
+func parseFirewalld(raw string) []rule {
+	var rules []rule
+	for _, line := range strings.Split(raw, "\n") {
+		t := strings.TrimSpace(line)
+		if t == "" {
+			continue
+		}
+		rules = append(rules, rule{
+			Raw: t, Action: "accept", Direction: "in", Protocol: "any",
+			Source: "*", Destination: "*", DPort: "*", Comment: "firewalld",
+		})
+	}
+	return rules
+}
+
+func snapshot(backend string) (string, error) {
+	switch backend {
+	case "nftables":
+		// Only NSP table — full ruleset restore would fight Docker/iptables-nft.
+		out, err := exec.Command("nft", "list", "table", "inet", "nsp").CombinedOutput()
+		if err != nil {
+			return "", nil // no prior NSP table
+		}
+		return string(out), nil
+	case "iptables":
+		out, err := exec.Command("iptables-save").CombinedOutput()
+		return string(out), err
+	case "ufw":
+		out, err := exec.Command("ufw", "status", "numbered").CombinedOutput()
+		return string(out), err
+	case "firewalld":
+		out, err := exec.Command("firewall-cmd", "--list-all").CombinedOutput()
+		return string(out), err
+	default:
+		return "", fmt.Errorf("unsupported backend")
+	}
+}
+
+func restoreSnapshot(backend, payload string) error {
+	switch backend {
+	case "nftables":
+		// Revert = drop NSP table, optionally reload previous NSP-only dump.
+		_ = exec.Command("nft", "delete", "table", "inet", "nsp").Run()
+		if strings.TrimSpace(payload) == "" {
+			return nil
+		}
+		tmp, err := os.CreateTemp("", "nsp-fw-restore-*")
+		if err != nil {
+			return err
+		}
+		defer os.Remove(tmp.Name())
+		if _, err := tmp.WriteString(payload); err != nil {
+			tmp.Close()
+			return err
+		}
+		tmp.Close()
+		return runCmd("nft", "-f", tmp.Name())
+	case "iptables":
+		tmp, err := os.CreateTemp("", "nsp-fw-restore-*")
+		if err != nil {
+			return err
+		}
+		defer os.Remove(tmp.Name())
+		if _, err := tmp.WriteString(payload); err != nil {
+			tmp.Close()
+			return err
+		}
+		tmp.Close()
+		return runCmd("iptables-restore", tmp.Name())
+	case "ufw", "firewalld":
+		return fmt.Errorf("%s rollback of opaque snapshot not automated; restore manually from last-good file", backend)
+	default:
+		return fmt.Errorf("unsupported backend")
+	}
+}
+
+func renderApply(backend string, rules []rule) (string, error) {
+	switch backend {
+	case "nftables", "none":
+		return renderNft(rules), nil
+	case "iptables":
+		return renderIptables(rules), nil
+	case "ufw", "firewalld":
+		return "", fmt.Errorf("%s apply via structured rules not supported yet; use nftables or iptables backend", backend)
+	default:
+		return "", fmt.Errorf("unsupported backend %q", backend)
+	}
+}
+
+func nspTableActive() bool {
+	err := exec.Command("nft", "list", "table", "inet", "nsp").Run()
+	return err == nil
+}
+
+// stopNSP removes the NSP-managed policy (REQ-FW-009). Does not disable host nft/iptables itself.
+func stopNSP(backend string) error {
+	switch backend {
+	case "nftables", "none":
+		_ = exec.Command("nft", "delete", "table", "inet", "nsp").Run()
+		return nil
+	case "iptables":
+		// Full filter replace is unsafe with Docker; stop = attempt to remove NSP markers if present.
+		_ = exec.Command("iptables", "-F", "NSP").Run()
+		_ = exec.Command("iptables", "-X", "NSP").Run()
+		return nil
+	case "ufw", "firewalld":
+		return fmt.Errorf("%s stop of NSP policy not supported; use nftables backend", backend)
+	default:
+		return fmt.Errorf("unsupported backend %q", backend)
+	}
+}
+
+func applyRules(backend string, rules []rule) error {
+	script, err := renderApply(backend, rules)
+	if err != nil {
+		return err
+	}
+	tmp, err := os.CreateTemp("", "nsp-fw-apply-*")
+	if err != nil {
+		return err
+	}
+	path := tmp.Name()
+	defer os.Remove(path)
+	if _, err := tmp.WriteString(script); err != nil {
+		tmp.Close()
+		return err
+	}
+	tmp.Close()
+	switch backend {
+	case "nftables", "none":
+		// Replace filter table used by NSP; flush only inet nsp table then load.
+		_ = exec.Command("nft", "delete", "table", "inet", "nsp").Run()
+		return runCmd("nft", "-f", path)
+	case "iptables":
+		return runCmd("iptables-restore", path)
+	default:
+		return fmt.Errorf("unsupported backend")
+	}
+}
+
+func renderNft(rules []rule) string {
+	var b strings.Builder
+	b.WriteString("#!/usr/sbin/nft -f\n")
+	b.WriteString("table inet nsp {\n")
+	// priority 10: sit beside Docker/iptables-nft; do not own the whole stack alone.
+	b.WriteString("  chain input {\n")
+	b.WriteString("    type filter hook input priority 10; policy drop;\n")
+	b.WriteString("    ct state established,related accept\n")
+	b.WriteString("    iif lo accept\n")
+	for _, r := range rules {
+		if r.Direction != "in" && r.Direction != "" {
+			continue
+		}
+		b.WriteString("    ")
+		b.WriteString(nftExpr(r))
+		b.WriteByte('\n')
+	}
+	b.WriteString("  }\n")
+	b.WriteString("  chain output {\n")
+	b.WriteString("    type filter hook output priority 10; policy accept;\n")
+	for _, r := range rules {
+		if r.Direction != "out" {
+			continue
+		}
+		b.WriteString("    ")
+		b.WriteString(nftExpr(r))
+		b.WriteByte('\n')
+	}
+	b.WriteString("  }\n")
+	// NEVER default-drop forward — that breaks Docker bridge / compose networks.
+	b.WriteString("  chain forward {\n")
+	b.WriteString("    type filter hook forward priority 10; policy accept;\n")
+	b.WriteString("    ct state established,related accept\n")
+	b.WriteString("    iifname { \"docker0\", \"docker*\", \"br-*\", \"veth*\" } accept\n")
+	b.WriteString("    oifname { \"docker0\", \"docker*\", \"br-*\", \"veth*\" } accept\n")
+	for _, r := range rules {
+		if r.Direction != "forward" {
+			continue
+		}
+		b.WriteString("    ")
+		b.WriteString(nftExpr(r))
+		b.WriteByte('\n')
+	}
+	b.WriteString("  }\n")
+	b.WriteString("}\n")
+	return b.String()
+}
+
+func nftExpr(r rule) string {
+	var parts []string
+	if r.Interface != "" {
+		parts = append(parts, "iifname "+quoteIdent(r.Interface))
+	}
+	proto := normAny(r.Protocol)
+	if proto != "*" {
+		parts = append(parts, "meta l4proto "+proto)
+	}
+	src := normAny(r.Source)
+	if src != "*" {
+		parts = append(parts, "ip saddr "+src)
+	}
+	dst := normAny(r.Destination)
+	if dst != "*" {
+		parts = append(parts, "ip daddr "+dst)
+	}
+	dp := normAny(r.DPort)
+	if dp != "*" && (proto == "tcp" || proto == "udp") {
+		parts = append(parts, proto+" dport "+nftPort(dp))
+	}
+	parts = append(parts, r.Action)
+	if c := strings.TrimSpace(r.Comment); c != "" {
+		parts = append(parts, `comment `+strconv.Quote(c))
+	}
+	return strings.Join(parts, " ")
+}
+
+func nftPort(p string) string {
+	if strings.Contains(p, "-") {
+		a := strings.Split(p, "-")
+		return "{" + a[0] + "-" + a[1] + "}"
+	}
+	return p
+}
+
+func quoteIdent(s string) string {
+	return strconv.Quote(s)
+}
+
+func renderIptables(rules []rule) string {
+	var b strings.Builder
+	// WARNING: full *filter replace fights Docker. Prefer nftables backend.
+	// FORWARD stays ACCEPT so compose bridge traffic is not killed.
+	b.WriteString("*filter\n")
+	b.WriteString(":INPUT DROP [0:0]\n")
+	b.WriteString(":FORWARD ACCEPT [0:0]\n")
+	b.WriteString(":OUTPUT ACCEPT [0:0]\n")
+	b.WriteString("-A INPUT -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT\n")
+	b.WriteString("-A INPUT -i lo -j ACCEPT\n")
+	b.WriteString("-A FORWARD -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT\n")
+	b.WriteString("-A FORWARD -i docker0 -j ACCEPT\n")
+	b.WriteString("-A FORWARD -o docker0 -j ACCEPT\n")
+	for _, r := range rules {
+		chain := "INPUT"
+		switch r.Direction {
+		case "out":
+			chain = "OUTPUT"
+		case "forward":
+			chain = "FORWARD"
+		}
+		var parts []string
+		parts = append(parts, "-A", chain)
+		if r.Interface != "" && chain == "INPUT" {
+			parts = append(parts, "-i", r.Interface)
+		}
+		proto := normAny(r.Protocol)
+		if proto != "*" {
+			parts = append(parts, "-p", proto)
+		}
+		src := normAny(r.Source)
+		if src != "*" {
+			parts = append(parts, "-s", src)
+		}
+		dst := normAny(r.Destination)
+		if dst != "*" {
+			parts = append(parts, "-d", dst)
+		}
+		dp := normAny(r.DPort)
+		if dp != "*" && (proto == "tcp" || proto == "udp") {
+			parts = append(parts, "--dport", dp)
+		}
+		j := strings.ToUpper(r.Action)
+		parts = append(parts, "-j", j)
+		b.WriteString(strings.Join(parts, " "))
+		b.WriteByte('\n')
+	}
+	b.WriteString("COMMIT\n")
+	return b.String()
+}
+
+func runCmd(name string, args ...string) error {
+	cmd := exec.Command(name, args...)
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		return fmt.Errorf("%s %v: %w (%s)", name, args, err, strings.TrimSpace(string(out)))
+	}
+	return nil
+}

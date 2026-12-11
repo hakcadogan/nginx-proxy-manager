@@ -6,8 +6,8 @@
 
 ## 1. Kapsam özeti
 
-- CrowdSec engine container + hub koleksiyonları (nginx/http)
-- Nginx log acquisition
+- CrowdSec engine container + hub koleksiyonları (nginx/http/sshd)
+- Nginx log acquisition + host syslog/auth (`REQ-IDS-020`)
 - Bouncer entegrasyonu (tek tip seçim)
 - Otomatik IP engelleme
 - Manuel ban / unban / TTL
@@ -18,9 +18,9 @@
 
 ## 2. Sahiplenilen gereksinimler
 
-`REQ-IDS-001`, `REQ-IDS-002`, `REQ-IDS-003`, `REQ-IDS-004`, `REQ-IDS-005`, `REQ-IDS-006`, `REQ-IDS-007`, `REQ-IDS-008`, `REQ-IDS-009`, `REQ-IDS-010`, `REQ-IDS-011`, `REQ-IDS-017`, `REQ-IDS-018`, `REQ-IDS-019`, `REQ-OBS-003`, `REQ-API-008`, `REQ-UI-008`
+`REQ-IDS-001`, `REQ-IDS-002`, `REQ-IDS-003`, `REQ-IDS-004`, `REQ-IDS-005`, `REQ-IDS-006`, `REQ-IDS-007`, `REQ-IDS-008`, `REQ-IDS-009`, `REQ-IDS-010`, `REQ-IDS-011`, `REQ-IDS-017`, `REQ-IDS-018`, `REQ-IDS-019`, `REQ-IDS-020`, `REQ-OBS-003`, `REQ-API-008`, `REQ-UI-008`
 
-**Sayı:** 17
+**Sayı:** 18
 
 ## 3. Bouncer seçim kararı (KİLİTLİ — 2026-10-22)
 
