@@ -496,9 +496,7 @@ func isInfraIface(s string) bool {
 }
 
 func nftMeaningful(r rule) bool {
-	if r.Protocol != "" && r.Protocol != "any" && r.Protocol != "*" {
-		return true
-	}
+	// Protocol alone is not enough — UFW/nft helper chains yield "tcp accept" with no port.
 	if r.Source != "" && r.Source != "*" {
 		return true
 	}
@@ -589,25 +587,107 @@ func mapChain(c string) string {
 	return nftChainDirection(c)
 }
 
+var ufwRuleRe = regexp.MustCompile(`(?i)^(.+?)\s+(ALLOW|DENY|REJECT|LIMIT)\s+(IN|OUT)\s+(.+)$`)
+
 func parseUFW(raw string) []rule {
 	var rules []rule
+	inTable := false
 	for _, line := range strings.Split(raw, "\n") {
 		t := strings.TrimSpace(line)
-		if t == "" || strings.HasPrefix(t, "Status:") || strings.HasPrefix(t, "To") || strings.HasPrefix(t, "--") {
+		if t == "" {
+			continue
+		}
+		if strings.HasPrefix(t, "--") {
+			inTable = true
+			continue
+		}
+		if !inTable {
 			continue
 		}
 		low := strings.ToLower(t)
-		r := rule{Raw: t, Direction: "in", Protocol: "any", Source: "*", Destination: "*", DPort: "*", Action: "accept"}
-		if strings.Contains(low, "deny") || strings.Contains(low, "reject") {
-			if strings.Contains(low, "reject") {
-				r.Action = "reject"
-			} else {
-				r.Action = "drop"
-			}
+		if strings.Contains(low, "(v6)") {
+			continue
+		}
+		m := ufwRuleRe.FindStringSubmatch(t)
+		if len(m) != 5 {
+			continue
+		}
+		to, actionWord, dirWord, from := strings.TrimSpace(m[1]), strings.ToLower(m[2]), strings.ToLower(m[3]), strings.TrimSpace(m[4])
+		action := "accept"
+		switch actionWord {
+		case "deny":
+			action = "drop"
+		case "reject":
+			action = "reject"
+		case "limit":
+			action = "accept"
+		}
+		dir := "in"
+		if dirWord == "out" {
+			dir = "out"
+		}
+		port, proto, iface := parseUFWTo(to)
+		src := parseUFWFrom(from)
+		r := rule{
+			Action: action, Direction: dir, Protocol: proto,
+			Source: src, Destination: "*", DPort: port,
+			Interface: iface, Raw: t,
+		}
+		if !nftMeaningful(r) {
+			continue
 		}
 		rules = append(rules, r)
 	}
 	return rules
+}
+
+func parseUFWTo(to string) (port, proto, iface string) {
+	port, proto, iface = "*", "any", ""
+	to = strings.TrimSpace(to)
+	low := strings.ToLower(to)
+	if low == "anywhere" {
+		return "*", "any", ""
+	}
+	if i := strings.Index(low, " on "); i >= 0 {
+		iface = strings.TrimSpace(to[i+4:])
+		to = strings.TrimSpace(to[:i])
+		low = strings.ToLower(to)
+	}
+	if low == "anywhere" {
+		return "*", "any", iface
+	}
+	if strings.HasPrefix(low, "anywhere/") {
+		p := strings.TrimPrefix(low, "anywhere/")
+		if p == "tcp" || p == "udp" {
+			return "*", p, iface
+		}
+	}
+	if i := strings.LastIndex(to, "/"); i >= 0 {
+		left, right := to[:i], strings.ToLower(to[i+1:])
+		if right == "tcp" || right == "udp" {
+			proto = right
+			if portRe.MatchString(left) {
+				port = left
+			}
+			return port, proto, iface
+		}
+	}
+	if portRe.MatchString(to) {
+		return to, "tcp", iface
+	}
+	return "*", "any", iface
+}
+
+func parseUFWFrom(from string) string {
+	from = strings.TrimSpace(from)
+	low := strings.ToLower(from)
+	if from == "" || low == "anywhere" || low == "any" {
+		return "*"
+	}
+	if cidr, ok := normalizeV4(from); ok {
+		return cidr
+	}
+	return "*"
 }
 
 func parseFirewalld(raw string) []rule {
@@ -627,8 +707,8 @@ func parseFirewalld(raw string) []rule {
 
 func snapshot(backend string) (string, error) {
 	switch backend {
-	case "nftables":
-		// Only NSP table — full ruleset restore would fight Docker/iptables-nft.
+	case "nftables", "ufw":
+		// Only NSP table — full ruleset restore would fight Docker/iptables-nft/UFW.
 		out, err := exec.Command("nft", "list", "table", "inet", "nsp").CombinedOutput()
 		if err != nil {
 			return "", nil // no prior NSP table
@@ -636,9 +716,6 @@ func snapshot(backend string) (string, error) {
 		return string(out), nil
 	case "iptables":
 		out, err := exec.Command("iptables-save").CombinedOutput()
-		return string(out), err
-	case "ufw":
-		out, err := exec.Command("ufw", "status", "numbered").CombinedOutput()
 		return string(out), err
 	case "firewalld":
 		out, err := exec.Command("firewall-cmd", "--list-all").CombinedOutput()
@@ -650,7 +727,7 @@ func snapshot(backend string) (string, error) {
 
 func restoreSnapshot(backend, payload string) error {
 	switch backend {
-	case "nftables":
+	case "nftables", "ufw":
 		// Revert = drop NSP table, optionally reload previous NSP-only dump.
 		_ = exec.Command("nft", "delete", "table", "inet", "nsp").Run()
 		if strings.TrimSpace(payload) == "" {
@@ -679,7 +756,7 @@ func restoreSnapshot(backend, payload string) error {
 		}
 		tmp.Close()
 		return runCmd("iptables-restore", tmp.Name())
-	case "ufw", "firewalld":
+	case "firewalld":
 		return fmt.Errorf("%s rollback of opaque snapshot not automated; restore manually from last-good file", backend)
 	default:
 		return fmt.Errorf("unsupported backend")
@@ -688,12 +765,13 @@ func restoreSnapshot(backend, payload string) error {
 
 func renderApply(backend string, rules []rule) (string, error) {
 	switch backend {
-	case "nftables", "none":
+	case "nftables", "none", "ufw":
+		// UFW stays the host manager for its own rules; NSP apply writes inet nsp beside it.
 		return renderNft(rules), nil
 	case "iptables":
 		return renderIptables(rules), nil
-	case "ufw", "firewalld":
-		return "", fmt.Errorf("%s apply via structured rules not supported yet; use nftables or iptables backend", backend)
+	case "firewalld":
+		return "", fmt.Errorf("%s apply via structured rules not supported yet; use nftables or ufw host", backend)
 	default:
 		return "", fmt.Errorf("unsupported backend %q", backend)
 	}
@@ -707,7 +785,7 @@ func nspTableActive() bool {
 // stopNSP removes the NSP-managed policy (REQ-FW-009). Does not disable host nft/iptables itself.
 func stopNSP(backend string) error {
 	switch backend {
-	case "nftables", "none":
+	case "nftables", "none", "ufw":
 		_ = exec.Command("nft", "delete", "table", "inet", "nsp").Run()
 		return nil
 	case "iptables":
@@ -715,7 +793,7 @@ func stopNSP(backend string) error {
 		_ = exec.Command("iptables", "-F", "NSP").Run()
 		_ = exec.Command("iptables", "-X", "NSP").Run()
 		return nil
-	case "ufw", "firewalld":
+	case "firewalld":
 		return fmt.Errorf("%s stop of NSP policy not supported; use nftables backend", backend)
 	default:
 		return fmt.Errorf("unsupported backend %q", backend)
@@ -739,7 +817,7 @@ func applyRules(backend string, rules []rule) error {
 	}
 	tmp.Close()
 	switch backend {
-	case "nftables", "none":
+	case "nftables", "none", "ufw":
 		// Replace filter table used by NSP; flush only inet nsp table then load.
 		_ = exec.Command("nft", "delete", "table", "inet", "nsp").Run()
 		return runCmd("nft", "-f", path)

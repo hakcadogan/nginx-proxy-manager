@@ -25,7 +25,7 @@ UI (/firewall) ──► API (/api/v1/firewall/*) ──► firewall-agent (host
 
 - API container **asla** host’ta `nft`/`iptables` çalıştırmaz (`SECURITY.md`).
 - Agent: token auth; allowlist endpoint’ler: `status`, `list`, `validate`, `apply`, `rollback`.
-- Backend önceliği: **nftables → firewalld → ufw → iptables(-nft/legacy)**.
+- Backend önceliği (tespit): **aktif ufw → aktif firewalld → nftables → iptables**. UFW Ubuntu’da nft üstünde çalışır; nft’yi öncelemek import’u bozuyordu.
 
 ## 3. Veri modeli (özet)
 
@@ -41,7 +41,7 @@ UI (/firewall) ──► API (/api/v1/firewall/*) ──► firewall-agent (host
 |---|--------|-----|--------|
 | 7.1 | Migration + modeller | DATA-008 | IMPLEMENTED |
 | 7.2 | firewall-agent binary + systemd unit + token + `install.sh` | FW-008, OPS-010 | IMPLEMENTED (`set -u` ilk kurulum: token) |
-| 7.3 | Backend detect + list/import | FW-001, FW-002 | IMPLEMENTED (import: Docker/nat yok, elle eklenen kural durur) |
+| 7.3 | Backend detect + list/import | FW-001, FW-002 | IMPLEMENTED (aktif UFW önce; UFW/nft import; Docker/nat yok) |
 | 7.4 | IP / port grup API | FW-003, FW-004, API-016 | IMPLEMENTED |
 | 7.5 | Kural CRUD API | FW-005, API-016 | IMPLEMENTED |
 | 7.6 | Validate / apply / rollback + audit | FW-006, FW-007 | IMPLEMENTED (çoklu CIDR ayarı kalıcı) |

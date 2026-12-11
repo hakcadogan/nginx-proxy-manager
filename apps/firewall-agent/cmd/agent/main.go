@@ -28,7 +28,7 @@ type rule struct {
 }
 
 type applyReq struct {
-	Rules             []rule `json:"rules"`
+	Rules             []rule   `json:"rules"`
 	ManagementCIDRs   []string `json:"management_cidrs"`
 	ManagementSSHPort string   `json:"management_ssh_port"`
 }
@@ -199,36 +199,63 @@ func statusForApplyErr(err error) int {
 }
 
 func detectStatus() statusResp {
+	nsp := nspTableActive()
+	// Prefer the admin-facing manager. Ubuntu UFW sits on nft; detecting nft first
+	// made import pull opaque UFW/Docker chains as "*/*" junk (REQ-FW-001/002).
+	if active, detail := ufwActive(); active {
+		return statusResp{OK: true, Active: true, Backend: "ufw", Detail: detail, NspActive: nsp}
+	}
+	if path, err := exec.LookPath("firewall-cmd"); err == nil {
+		out, err := exec.Command(path, "--state").CombinedOutput()
+		active := err == nil && strings.Contains(strings.ToLower(string(out)), "running")
+		if active {
+			return statusResp{OK: true, Active: true, Backend: "firewalld", Detail: strings.TrimSpace(string(out)), NspActive: nsp}
+		}
+	}
 	if path, err := exec.LookPath("nft"); err == nil {
 		out, err := exec.Command(path, "list", "ruleset").CombinedOutput()
 		if err == nil {
 			return statusResp{
 				OK: true, Active: true, Backend: "nftables", Detail: "nft available",
-				NspActive: nspTableActive(),
+				NspActive: nsp,
 			}
 		}
 		_ = out
-		return statusResp{OK: true, Active: false, Backend: "nftables", Detail: "nft present but list failed"}
+		return statusResp{OK: true, Active: false, Backend: "nftables", Detail: "nft present but list failed", NspActive: nsp}
 	}
 	if path, err := exec.LookPath("firewall-cmd"); err == nil {
-		out, err := exec.Command(path, "--state").CombinedOutput()
-		active := err == nil && strings.Contains(strings.ToLower(string(out)), "running")
-		return statusResp{OK: true, Active: active, Backend: "firewalld", Detail: strings.TrimSpace(string(out))}
+		out, _ := exec.Command(path, "--state").CombinedOutput()
+		return statusResp{OK: true, Active: false, Backend: "firewalld", Detail: strings.TrimSpace(string(out)), NspActive: nsp}
 	}
 	if path, err := exec.LookPath("ufw"); err == nil {
-		out, err := exec.Command(path, "status").CombinedOutput()
-		s := string(out)
-		active := err == nil && strings.Contains(strings.ToLower(s), "active")
-		return statusResp{OK: true, Active: active, Backend: "ufw", Detail: firstLine(s)}
+		out, _ := exec.Command(path, "status").CombinedOutput()
+		return statusResp{OK: true, Active: false, Backend: "ufw", Detail: firstLine(string(out)), NspActive: nsp}
 	}
 	if path, err := exec.LookPath("iptables"); err == nil {
 		out, err := exec.Command(path, "-S").CombinedOutput()
 		if err == nil {
-			return statusResp{OK: true, Active: len(out) > 0, Backend: "iptables", Detail: "iptables-save available"}
+			return statusResp{OK: true, Active: len(out) > 0, Backend: "iptables", Detail: "iptables-save available", NspActive: nsp}
 		}
-		return statusResp{OK: true, Active: false, Backend: "iptables", Detail: err.Error()}
+		return statusResp{OK: true, Active: false, Backend: "iptables", Detail: err.Error(), NspActive: nsp}
 	}
-	return statusResp{OK: true, Active: false, Backend: "none", Detail: "no nft/firewalld/ufw/iptables"}
+	return statusResp{OK: true, Active: false, Backend: "none", Detail: "no nft/firewalld/ufw/iptables", NspActive: nsp}
+}
+
+func ufwActive() (bool, string) {
+	path, err := exec.LookPath("ufw")
+	if err != nil {
+		return false, ""
+	}
+	out, err := exec.Command(path, "status").CombinedOutput()
+	s := string(out)
+	if err != nil {
+		return false, firstLine(s)
+	}
+	low := strings.ToLower(s)
+	if strings.Contains(low, "status: active") {
+		return true, firstLine(s)
+	}
+	return false, firstLine(s)
 }
 
 func firstLine(s string) string {

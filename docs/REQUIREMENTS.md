@@ -319,8 +319,8 @@ Bu belge proje kapsamının **tek kaynağıdır**. Her gereksinimin benzersiz ID
 
 | ID | Açıklama | Aşama | Modül | Bağımlılık | Durum | Kabul kriteri | Doğrulama testi |
 |----|----------|-------|-------|------------|-------|---------------|-----------------|
-| REQ-FW-001 | Aktif host firewall tespiti (nftables/firewalld/ufw/iptables) | P07 | fw | REQ-FW-008 | IMPLEMENTED | Backend türü + aktif/pasif durumu API’de | Agent unit |
-| REQ-FW-002 | Mevcut host kurallarını içe aktarma / listeleme (tam yönetim) | P07 | fw | REQ-FW-001, REQ-DATA-008 | IMPLEMENTED | Live filtre kuralları adres/port ile desired state’e; Docker/nat yok; elle eklenen kurallar durur | `TestParseNftSkipsDocker` + `TestPlanFirewallImportKeepsManual` |
+| REQ-FW-001 | Aktif host firewall tespiti (nftables/firewalld/ufw/iptables) | P07 | fw | REQ-FW-008 | IMPLEMENTED | UFW aktifse `ufw`; değilse nft/firewalld/iptables | Agent unit |
+| REQ-FW-002 | Mevcut host kurallarını içe aktarma / listeleme (tam yönetim) | P07 | fw | REQ-FW-001, REQ-DATA-008 | IMPLEMENTED | UFW user kuralları veya nft filtre; Docker/nat yok; elle eklenen durur | `TestParseUFWUserRules` + `TestParseNftSkipsDocker` + import plan |
 | REQ-FW-003 | IP / IP grubu CRUD | P07 | fw | REQ-DATA-008 | IMPLEMENTED | CIDR/IP listesi validate; kuralda referans | API + unit |
 | REQ-FW-004 | Port / port grubu CRUD | P07 | fw | REQ-DATA-008 | IMPLEMENTED | tcp/udp + port/aralık; kuralda referans | API + unit |
 | REQ-FW-005 | Firewall kural CRUD (allow/deny, yön, kaynak/hedef, port) | P07 | fw | REQ-FW-003, REQ-FW-004 | IMPLEMENTED | Grup veya inline; öncelik; enabled | API + unit |

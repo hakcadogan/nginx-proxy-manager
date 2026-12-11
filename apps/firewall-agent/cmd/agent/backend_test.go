@@ -64,6 +64,39 @@ table ip filter {
 	}
 }
 
+func TestParseUFWUserRules(t *testing.T) {
+	raw := `Status: active
+Logging: on (low)
+Default: deny (incoming), allow (outgoing), disabled (routed)
+New profiles: skip
+
+To                         Action      From
+--                         ------      ----
+22/tcp                     ALLOW IN    37.9.203.228
+80/tcp                     ALLOW IN    Anywhere
+443/tcp                    ALLOW IN    Anywhere
+22/tcp (v6)                ALLOW IN    Anywhere (v6)
+Anywhere                   DENY IN     198.51.100.10
+22/tcp on eth0             ALLOW IN    203.0.113.10/32
+`
+	rules := parseUFW(raw)
+	if len(rules) != 5 {
+		t.Fatalf("got %d: %#v", len(rules), rules)
+	}
+	if rules[0].Source != "37.9.203.228/32" || rules[0].DPort != "22" || rules[0].Protocol != "tcp" || rules[0].Action != "accept" {
+		t.Fatalf("ssh: %+v", rules[0])
+	}
+	if rules[1].DPort != "80" || rules[1].Source != "*" {
+		t.Fatalf("http: %+v", rules[1])
+	}
+	if rules[3].Action != "drop" || rules[3].Source != "198.51.100.10/32" {
+		t.Fatalf("deny: %+v", rules[3])
+	}
+	if rules[4].Interface != "eth0" || rules[4].Source != "203.0.113.10/32" {
+		t.Fatalf("iface: %+v", rules[4])
+	}
+}
+
 func TestParseIptablesSkipsDocker(t *testing.T) {
 	raw := `*filter
 :INPUT ACCEPT [0:0]

@@ -50,7 +50,7 @@ Compose `api` servisi `host.docker.internal:host-gateway` ile host’a erişir.
 
 ## İçe aktarma
 
-**Host’tan içe aktar** sunucudaki filtre kurallarını panele kopyalar. Docker tabloları, nat/masquerade, `established` ve loopback satırları alınmaz. Adres ve port korunur. Panelde elle kaydettiğiniz kurallar silinmez; yalnızca bir önceki içe aktarma yenilenir. Hosta yazmak için **Uygula** gerekir.
+**Host’tan içe aktar** sunucudaki filtre kurallarını panele kopyalar. **UFW aktifse** `ufw status` user kuralları okunur (nft dump değil). Aksi halde nft filtre zincirleri; Docker/nat/masquerade/`established`/loopback alınmaz. Adres ve port korunur. Panelde elle kaydettiğiniz kurallar silinmez. Hosta yazmak için **Uygula** gerekir (UFW hostunda NSP `inet nsp` tablosu yazar; UFW kendi kurallarını silmez).
 
 ## Yaşam döngüsü (panel / API)
 
@@ -69,4 +69,5 @@ Compose `api` servisi `host.docker.internal:host-gateway` ile host’a erişir.
 - Eski agent sürümü forward `policy drop` ile Docker’ı kırabilirdi; güncelleyin: `sudo ./deploy/firewall-agent/install.sh`.
 - Acil toparlama (API unhealthy / DB timeout): `sudo nft delete table inet nsp` veya güncel agent ile Rollback.
 - Production’da yönetim CIDR + SSH guard doldurun. Birden fazla IP: `37.9.203.228/32, 203.0.113.10/32`. Her CIDR için panelde SSH kabul kuralı gerekir. **Ayarları kaydet** veya Doğrula/Uygula ile DB’ye yazılır; sayfa yenilenince korunur.
-- ufw/firewalld: tespit/list desteklenir; structured apply şu an nftables/iptables odaklı.
+- UFW aktifken panel backend `ufw` gösterir. İçe aktarma UFW kurallarını alır; Uygula/Durdur `inet nsp` (nft) üzerindendir — UFW servisini kapatmaz.
+- firewalld: list desteklenir; structured apply henüz yok.
