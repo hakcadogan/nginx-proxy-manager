@@ -242,24 +242,24 @@ func detectStatus() statusResp {
 }
 
 func ufwActive() (bool, string) {
-	// Prefer conf — systemd ProtectSystem may block `ufw status` while /etc/ufw is readable.
-	if enabled, detail := ufwEnabledFromConf(); enabled {
-		return true, detail
-	}
+	// Trust `ufw status` when it runs. systemctl can show ufw.service active while
+	// the firewall itself is inactive (common on Ubuntu). Conf is only a fallback
+	// when the CLI is blocked by systemd hardening.
 	path, err := exec.LookPath("ufw")
-	if err != nil {
-		return false, ""
+	if err == nil {
+		out, err := exec.Command(path, "status").CombinedOutput()
+		s := string(out)
+		if err == nil {
+			low := strings.ToLower(s)
+			if strings.Contains(low, "status: active") {
+				return true, firstLine(s)
+			}
+			if strings.Contains(low, "status: inactive") {
+				return false, firstLine(s)
+			}
+		}
 	}
-	out, err := exec.Command(path, "status").CombinedOutput()
-	s := string(out)
-	if err != nil {
-		return false, firstLine(s)
-	}
-	low := strings.ToLower(s)
-	if strings.Contains(low, "status: active") {
-		return true, firstLine(s)
-	}
-	return false, firstLine(s)
+	return ufwEnabledFromConf()
 }
 
 func ufwEnabledFromConf() (bool, string) {
