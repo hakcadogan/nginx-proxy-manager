@@ -66,7 +66,11 @@ func (h *FirewallHandler) ImportLive(w http.ResponseWriter, r *http.Request) {
 	}
 	var incoming []models.FWRule
 	for i, n := range rr.Rules {
-		incoming = append(incoming, normalizedToRule(n, i+1))
+		r := normalizedToRule(n, i+1)
+		if !importRuleMeaningful(r) {
+			continue
+		}
+		incoming = append(incoming, r)
 	}
 	existing, err := h.Store.ListFWRules(r.Context())
 	if err != nil {
@@ -118,6 +122,26 @@ func planFirewallImport(existing, incoming []models.FWRule) (drop []uuid.UUID, a
 
 func isImportedFWRule(r models.FWRule) bool {
 	return strings.TrimSpace(r.ImportedRaw) != "" || strings.HasPrefix(r.Name, "imported-")
+}
+
+// importRuleMeaningful drops opaque "*/*" rows from broken nft dumps (REQ-FW-002).
+func importRuleMeaningful(r models.FWRule) bool {
+	if r.SourceKind == "cidr" && strings.TrimSpace(r.SourceValue) != "" {
+		return true
+	}
+	if r.DestKind == "cidr" && strings.TrimSpace(r.DestValue) != "" {
+		return true
+	}
+	if r.PortKind == "port" && strings.TrimSpace(r.PortValue) != "" {
+		return true
+	}
+	if r.SourceKind == "group" || r.DestKind == "group" || r.PortKind == "group" {
+		return true
+	}
+	if strings.TrimSpace(r.Interface) != "" {
+		return true
+	}
+	return false
 }
 
 func fwRuleKey(r models.FWRule) string {

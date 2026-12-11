@@ -242,6 +242,10 @@ func detectStatus() statusResp {
 }
 
 func ufwActive() (bool, string) {
+	// Prefer conf — systemd ProtectSystem may block `ufw status` while /etc/ufw is readable.
+	if enabled, detail := ufwEnabledFromConf(); enabled {
+		return true, detail
+	}
 	path, err := exec.LookPath("ufw")
 	if err != nil {
 		return false, ""
@@ -256,6 +260,28 @@ func ufwActive() (bool, string) {
 		return true, firstLine(s)
 	}
 	return false, firstLine(s)
+}
+
+func ufwEnabledFromConf() (bool, string) {
+	b, err := os.ReadFile("/etc/ufw/ufw.conf")
+	if err != nil {
+		return false, ""
+	}
+	for _, line := range strings.Split(string(b), "\n") {
+		t := strings.TrimSpace(line)
+		if t == "" || strings.HasPrefix(t, "#") {
+			continue
+		}
+		low := strings.ToLower(t)
+		if strings.HasPrefix(low, "enabled=") {
+			v := strings.TrimSpace(strings.TrimPrefix(low, "enabled="))
+			if v == "yes" {
+				return true, "ufw enabled (ufw.conf)"
+			}
+			return false, "ufw disabled (ufw.conf)"
+		}
+	}
+	return false, ""
 }
 
 func firstLine(s string) string {

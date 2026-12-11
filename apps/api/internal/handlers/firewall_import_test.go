@@ -7,6 +7,34 @@ import (
 	"github.com/nginx-proxy-waf/api/internal/models"
 )
 
+func TestImportRuleMeaningfulRejectsStarStar(t *testing.T) {
+	junk := models.FWRule{
+		ID: uuid.New(), Name: "in any * *", Action: "accept", Direction: "in", Protocol: "any",
+		SourceKind: "any", DestKind: "any", PortKind: "any", ImportedRaw: "x",
+	}
+	if importRuleMeaningful(junk) {
+		t.Fatal("expected junk rejected")
+	}
+	ok := models.FWRule{
+		Name: "ssh", Action: "accept", Direction: "in", Protocol: "tcp",
+		SourceKind: "cidr", SourceValue: "37.9.203.228/32", DestKind: "any", PortKind: "port", PortValue: "22",
+	}
+	if !importRuleMeaningful(ok) {
+		t.Fatal("expected ssh kept")
+	}
+	// Re-import with empty live set removes prior junk and does not re-add it.
+	drop, add := planFirewallImport([]models.FWRule{junk}, nil)
+	if len(drop) != 1 || drop[0] != junk.ID || len(add) != 0 {
+		t.Fatalf("drop=%v add=%v", drop, add)
+	}
+	incomingJunk := normalizedToRule(models.FWNormalizedRule{
+		Action: "accept", Direction: "in", Protocol: "any", Source: "*", DPort: "*", Raw: "accept",
+	}, 1)
+	if importRuleMeaningful(incomingJunk) {
+		t.Fatal("normalized junk must be filtered before plan")
+	}
+}
+
 func TestNormalizeFWSettingsMultipleCIDRs(t *testing.T) {
 	cidrs, port, err := normalizeFWSettings([]string{"37.9.203.228", "203.0.113.10/32", "37.9.203.228/32"}, "22")
 	if err != nil {

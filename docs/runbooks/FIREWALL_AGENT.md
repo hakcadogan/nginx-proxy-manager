@@ -69,5 +69,5 @@ Compose `api` servisi `host.docker.internal:host-gateway` ile host’a erişir.
 - Eski agent sürümü forward `policy drop` ile Docker’ı kırabilirdi; güncelleyin: `sudo ./deploy/firewall-agent/install.sh`.
 - Acil toparlama (API unhealthy / DB timeout): `sudo nft delete table inet nsp` veya güncel agent ile Rollback.
 - Production’da yönetim CIDR + SSH guard doldurun. Birden fazla IP: `37.9.203.228/32, 203.0.113.10/32`. Her CIDR için panelde SSH kabul kuralı gerekir. **Ayarları kaydet** veya Doğrula/Uygula ile DB’ye yazılır; sayfa yenilenince korunur.
-- UFW aktifken panel backend `ufw` gösterir. İçe aktarma UFW kurallarını alır; Uygula/Durdur `inet nsp` (nft) üzerindendir — UFW servisini kapatmaz.
+- UFW aktifken panel backend `ufw` gösterir (`/etc/ufw/ufw.conf` + `user.rules`). İçe aktarma UFW user kurallarını alır; `*/*` satırları elenir. Uygula/Durdur `inet nsp` (nft) üzerindendir — UFW’yi kapatmaz. Agent güncellemesi: `sudo ./deploy/firewall-agent/install.sh` sonra API/web rebuild.
 - firewalld: list desteklenir; structured apply henüz yok.

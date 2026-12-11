@@ -64,6 +64,25 @@ table ip filter {
 	}
 }
 
+func TestParseUFWUserRulesFile(t *testing.T) {
+	raw := `### tuple ### allow tcp 22 0.0.0.0/0 any 37.9.203.228 in
+-A ufw-user-input -p tcp --dport 22 -s 37.9.203.228 -j ACCEPT
+-A ufw-user-input -p tcp --dport 80 -j ACCEPT
+-A ufw-user-input -j ACCEPT
+-A ufw-before-input -j ACCEPT
+`
+	rules := parseUFWUserRulesFile(raw)
+	if len(rules) != 2 {
+		t.Fatalf("got %d: %#v", len(rules), rules)
+	}
+	if rules[0].Source != "37.9.203.228/32" || rules[0].DPort != "22" {
+		t.Fatalf("%+v", rules[0])
+	}
+	if rules[1].DPort != "80" || rules[1].Source != "*" {
+		t.Fatalf("%+v", rules[1])
+	}
+}
+
 func TestParseUFWUserRules(t *testing.T) {
 	raw := `Status: active
 Logging: on (low)

@@ -157,10 +157,21 @@ func listRules(backend string) ([]rule, string, error) {
 	case "ufw":
 		out, err := exec.Command("ufw", "status", "verbose").CombinedOutput()
 		raw := string(out)
-		if err != nil {
-			return nil, raw, err
+		if err == nil && strings.TrimSpace(raw) != "" {
+			if rules := parseUFW(raw); len(rules) > 0 {
+				return rules, raw, nil
+			}
 		}
-		return parseUFW(raw), raw, nil
+		// Fallback: read UFW's own user.rules (works under systemd hardening).
+		b, rerr := os.ReadFile("/etc/ufw/user.rules")
+		if rerr != nil {
+			if err != nil {
+				return nil, raw, fmt.Errorf("ufw status: %w; user.rules: %v", err, rerr)
+			}
+			return nil, raw, fmt.Errorf("ufw user.rules: %w", rerr)
+		}
+		fileRaw := string(b)
+		return parseUFWUserRulesFile(fileRaw), fileRaw, nil
 	case "firewalld":
 		out, err := exec.Command("firewall-cmd", "--list-all").CombinedOutput()
 		raw := string(out)
@@ -688,6 +699,63 @@ func parseUFWFrom(from string) string {
 		return cidr
 	}
 	return "*"
+}
+
+// parseUFWUserRulesFile reads /etc/ufw/user.rules iptables-style lines.
+func parseUFWUserRulesFile(raw string) []rule {
+	var rules []rule
+	for _, line := range strings.Split(raw, "\n") {
+		t := strings.TrimSpace(line)
+		if !strings.HasPrefix(t, "-A ufw-user-input") && !strings.HasPrefix(t, "-A ufw-user-output") && !strings.HasPrefix(t, "-A ufw-user-forward") {
+			continue
+		}
+		fields := strings.Fields(t)
+		if len(fields) < 3 {
+			continue
+		}
+		r := rule{Raw: t, Direction: mapChain(fields[1]), Protocol: "any", Source: "*", Destination: "*", DPort: "*", Action: ""}
+		for i := 0; i < len(fields); i++ {
+			switch fields[i] {
+			case "-p":
+				if i+1 < len(fields) {
+					r.Protocol = strings.ToLower(fields[i+1])
+				}
+			case "-s":
+				if i+1 < len(fields) {
+					if cidr, ok := normalizeV4(fields[i+1]); ok {
+						r.Source = cidr
+					}
+				}
+			case "-d":
+				if i+1 < len(fields) {
+					if cidr, ok := normalizeV4(fields[i+1]); ok {
+						r.Destination = cidr
+					}
+				}
+			case "--dport":
+				if i+1 < len(fields) {
+					r.DPort = fields[i+1]
+				}
+			case "-i":
+				if i+1 < len(fields) {
+					r.Interface = fields[i+1]
+				}
+			case "-j":
+				if i+1 < len(fields) {
+					j := strings.ToLower(fields[i+1])
+					switch j {
+					case "accept", "drop", "reject":
+						r.Action = j
+					}
+				}
+			}
+		}
+		if r.Action == "" || !nftMeaningful(r) {
+			continue
+		}
+		rules = append(rules, r)
+	}
+	return rules
 }
 
 func parseFirewalld(raw string) []rule {
