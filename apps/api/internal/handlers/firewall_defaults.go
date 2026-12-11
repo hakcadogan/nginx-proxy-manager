@@ -85,6 +85,14 @@ func (h *FirewallHandler) ensurePlatformDefaults(ctx context.Context) int {
 	if h == nil || h.Store == nil {
 		return 0
 	}
+	defaults := platformFWDefaultRules(panelPortFromEnv())
+	names := make([]string, 0, len(defaults))
+	for _, d := range defaults {
+		names = append(names, d.Name)
+	}
+	// Cleanup any duplicates from an earlier Status∥ListRules race.
+	_, _ = h.Store.DedupFWRulesByExactName(ctx, names)
+
 	v, _ := h.Store.GetSetting(ctx, settingFWDefaultsSeeded)
 	if v == fwDefaultsSeedVersion {
 		return 0
@@ -94,11 +102,16 @@ func (h *FirewallHandler) ensurePlatformDefaults(ctx context.Context) int {
 		return 0
 	}
 	add := planPlatformFWDefaults(existing, panelPortFromEnv())
+	n := 0
 	for _, r := range add {
-		if _, err := h.Store.CreateFWRule(ctx, r); err != nil {
-			return 0
+		created, err := h.Store.CreateFWRuleIfNameAbsent(ctx, r)
+		if err != nil {
+			return n
+		}
+		if created {
+			n++
 		}
 	}
 	_ = h.Store.SetSetting(ctx, settingFWDefaultsSeeded, fwDefaultsSeedVersion)
-	return len(add)
+	return n
 }

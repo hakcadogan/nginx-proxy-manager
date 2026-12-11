@@ -20,7 +20,7 @@ Script:
 
 Panel → **Firewall** yeşil/configured görünmeli.
 
-İlk status/rules çağrısında API, yoksa şu varsayılan **accept/in/tcp** kurallarını listeye ekler: `nsp-http` (80), `nsp-https` (443), `nsp-panel` (`WEB_PORT`, varsayılan 18080), `nsp-api` (8081, yalnızca host’ta publish edilmişse anlamlı), `nsp-firewall-agent` (8092, API→host-gateway; internete publish etmeyin). Seed sürümle bir kez tamamlanır (`fw_platform_defaults_seeded=v2`); eksik `nsp-*` adları tamamlanır. Host’a yazmak için **Uygula** gerekir.
+İlk status/rules çağrısında API, yoksa şu varsayılan **accept/in/tcp** kurallarını listeye ekler: `nsp-http` (80), `nsp-https` (443), `nsp-panel` (`WEB_PORT`, varsayılan 18080), `nsp-api` (8081, yalnızca host’ta publish edilmişse anlamlı), `nsp-firewall-agent` (8092, API→host-gateway; internete publish etmeyin). Seed sürümle tamamlanır (`fw_platform_defaults_seeded=v2`); eksik `nsp-*` adları `WHERE NOT EXISTS` ile eklenir (Status∥ListRules yarışı çift kayıt üretmez; varsa en eski satır kalır). Host’a yazmak için **Uygula** gerekir.
 
 Hazır binary ile (Go gerekmez):
 

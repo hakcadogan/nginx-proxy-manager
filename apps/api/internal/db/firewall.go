@@ -261,6 +261,58 @@ func (s *Store) CreateFWRule(ctx context.Context, r models.FWRule) (models.FWRul
 	))
 }
 
+// CreateFWRuleIfNameAbsent inserts only when no row with the same non-empty name exists
+// (platform default seed; concurrent Status+ListRules race).
+func (s *Store) CreateFWRuleIfNameAbsent(ctx context.Context, r models.FWRule) (created bool, err error) {
+	name := strings.TrimSpace(r.Name)
+	if name == "" {
+		_, err = s.CreateFWRule(ctx, r)
+		return err == nil, err
+	}
+	var id uuid.UUID
+	err = s.Pool.QueryRow(ctx, `
+		INSERT INTO fw_rules (
+			name, enabled, priority, action, direction, protocol,
+			source_kind, source_value, source_group_id,
+			dest_kind, dest_value, dest_group_id,
+			port_kind, port_value, port_group_id,
+			interface, comment, imported_raw
+		)
+		SELECT $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18
+		WHERE NOT EXISTS (SELECT 1 FROM fw_rules WHERE name = $1)
+		RETURNING id`,
+		name, r.Enabled, r.Priority, r.Action, r.Direction, r.Protocol,
+		r.SourceKind, r.SourceValue, r.SourceGroupID,
+		r.DestKind, r.DestValue, r.DestGroupID,
+		r.PortKind, r.PortValue, r.PortGroupID,
+		r.Interface, r.Comment, r.ImportedRaw,
+	).Scan(&id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return true, nil
+}
+
+// DedupFWRulesByExactName keeps the oldest row per name for the given names (platform seed cleanup).
+func (s *Store) DedupFWRulesByExactName(ctx context.Context, names []string) (int64, error) {
+	if len(names) == 0 {
+		return 0, nil
+	}
+	tag, err := s.Pool.Exec(ctx, `
+		DELETE FROM fw_rules a
+		USING fw_rules b
+		WHERE a.name = b.name
+		  AND a.name = ANY($1)
+		  AND a.created_at > b.created_at`, names)
+	if err != nil {
+		return 0, err
+	}
+	return tag.RowsAffected(), nil
+}
+
 func (s *Store) UpdateFWRule(ctx context.Context, r models.FWRule) (models.FWRule, error) {
 	out, err := scanFWRule(s.Pool.QueryRow(ctx, `
 		UPDATE fw_rules SET
