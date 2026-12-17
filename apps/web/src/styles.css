@@ -962,11 +962,7 @@ button.id-chip:hover {
   min-height: 100vh;
   display: grid;
   place-items: center;
-  padding: 1.25rem;
-  background:
-    radial-gradient(800px 500px at 15% 20%, #d5ebe8 0%, transparent 50%),
-    radial-gradient(600px 400px at 90% 80%, #dde5f0 0%, transparent 45%),
-    var(--bg);
+  padding: 1.25rem;  
 }
 
 .auth-card {
