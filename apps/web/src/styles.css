@@ -857,8 +857,10 @@ textarea:focus {
 
 .toolbar .search {
   flex: 1;
-  min-width: 180px;
-  max-width: 320px;
+  min-width: 260px;
+  max-width: 480px;
+  min-height: 2.7rem;
+  font-size: 0.98rem;
 }
 
 .ids-list-toolbar {
@@ -877,8 +879,16 @@ textarea:focus {
 }
 
 .ids-list-search .search {
-  width: min(320px, 100%);
-  min-width: 180px;
+  width: min(480px, 100%);
+  min-width: 280px;
+  min-height: 2.7rem;
+  font-size: 0.98rem;
+}
+
+.ids-list-search .icon-btn,
+.toolbar .icon-btn {
+  width: 2.7rem;
+  height: 2.7rem;
 }
 
 .domain-cell {
@@ -1417,6 +1427,19 @@ button.id-chip:hover {
 
   .page-header h1 {
     font-size: 1.2rem;
+  }
+
+  .ids-list-search {
+    margin-left: 0;
+    width: 100%;
+  }
+
+  .ids-list-search .search,
+  .toolbar .search {
+    min-width: 0;
+    width: 100%;
+    max-width: none;
+    flex: 1;
   }
 
   .modal-sheet {

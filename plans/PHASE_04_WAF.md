@@ -61,7 +61,7 @@
 - [x] Event detayında secret/password maskeli (unit)
 - [x] UI’dan mode değiştir → apply → doğrulanır
 - [x] UA allowlist (REQ-RATE-010) — bad-bot skipAfter + panel
-- [x] ModSec global ayarlar + özel kurallar (REQ-WAF-017/018)
+- [x] ModSec global ayarlar + özel kurallar (REQ-WAF-017/018); Gelişmiş sekmesinde Global / Özel ModSecurity ayrı alt sekmeler
 
 ## 7. Doğrulama testleri
 

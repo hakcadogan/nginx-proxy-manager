@@ -236,7 +236,7 @@ Bu belge proje kapsamının **tek kaynağıdır**. Her gereksinimin benzersiz ID
 | REQ-UI-004 | Config durum / apply / rollback UI | P01 | ui | REQ-API-004 | VERIFIED | Operatör akışı | E2E |
 | REQ-UI-005 | SSL yönetim ekranları | P02 | ui | REQ-API-005 | VERIFIED | Issue/upload/renew | E2E |
 | REQ-UI-006 | LB pool ekranları | P03 | ui | REQ-API-006 | VERIFIED | Pool/üyeler | E2E |
-| REQ-UI-007 | WAF politika ve olay ekranları | P04 | ui | REQ-API-007 | IMPLEMENTED | Sekmeli UI + CRS kural listesi aktif/pasif | E2E |
+| REQ-UI-007 | WAF politika ve olay ekranları | P04 | ui | REQ-API-007 | IMPLEMENTED | Sekmeli UI + CRS kural listesi aktif/pasif; Gelişmiş altında Global / Özel ModSecurity sekmeleri | E2E |
 | REQ-UI-008 | IDS/IP politika ekranları | P05 | ui | REQ-API-008 | VERIFIED | Ban/allow/deny | E2E |
 | REQ-UI-009 | Kullanıcı / rol yönetimi UI | P06 | ui | REQ-AUTH-003 | VERIFIED | RBAC yönetimi | E2E |
 | REQ-UI-010 | Dashboard (metrik özeti) | P06 | ui | REQ-OBS-001 | VERIFIED | Temel KPI’lar | UI test |
@@ -244,6 +244,8 @@ Bu belge proje kapsamının **tek kaynağıdır**. Her gereksinimin benzersiz ID
 | REQ-UI-012 | Oturum timeout / yeniden giriş | P01 | ui | REQ-AUTH-002 | VERIFIED | Expire sonrası login | E2E |
 | REQ-UI-013 | Access list yönetim + host atama UI | P06 | ui | REQ-API-015, REQ-UI-003 | IMPLEMENTED | Liste CRUD, Cloudflare preset, host select | UI smoke |
 | REQ-UI-014 | Host firewall yönetim UI | P07 | ui | REQ-API-016, REQ-UI-001 | IMPLEMENTED | Durum, IP/port grupları, kural CRUD+düzenle+↑↓ sıra, apply/rollback, stop/start/restart/reload | UI smoke |
+
+**Teknik not (UI, 2026-12-24):** IDS/IPS ban, allow, deny, geçmiş ve zaman çizelgesi listeleri sayfa açılışında yüklenir; anlık poll yoktur. Arama kutusunun yanında yenile ikonu listeyi yeniden çeker (`REQ-IDS-009`, `REQ-UI-008`). WAF Gelişmiş sekmesi Global ModSecurity (ayarlar + IP/UA allowlist) ile Özel ModSecurity kurallarını ayrı alt sekmelerde gösterir (`REQ-UI-007`, `REQ-WAF-017`, `REQ-WAF-018`). Bu arayüz değişikliğinin tarayıcı smoke’u yerel panel giriş parolası bilinmediği için henüz yapılmadı; durum etiketleri bu yüzden değiştirilmedi.
 
 ---
 

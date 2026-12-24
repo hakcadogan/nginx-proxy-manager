@@ -429,6 +429,7 @@ const resources = {
       searchIds_ban: "Ban listesinde IP / CIDR / neden ara…",
       searchIds_allow: "Allow listesinde IP / CIDR / neden ara…",
       searchIds_deny: "Deny listesinde IP / CIDR / neden ara…",
+      refreshIdsList: "Listeyi yenile",
       selectAll: "Tümünü seç",
       bulkRemove: "Seçilenleri kaldır",
       confirmRemovePolicy: "{{kind}} politikası {{ip}} kaldırılsın mı?",
@@ -530,6 +531,8 @@ const resources = {
       wafTab_rules: "Kurallar",
       wafTab_exceptions: "İstisnalar",
       wafTab_advanced: "Gelişmiş",
+      wafAdv_global: "Global ModSecurity",
+      wafAdv_custom: "Özel ModSecurity",
       wafTab_events: "Olaylar",
       wafRulesTitle: "CRS / NSP kuralları",
       wafRulesHint:
@@ -1134,6 +1137,7 @@ const resources = {
       searchIds_ban: "Search ban list IP / CIDR / reason…",
       searchIds_allow: "Search allow list IP / CIDR / reason…",
       searchIds_deny: "Search deny list IP / CIDR / reason…",
+      refreshIdsList: "Refresh list",
       selectAll: "Select all",
       bulkRemove: "Remove selected",
       confirmRemovePolicy: "Remove {{kind}} policy {{ip}}?",
@@ -1235,6 +1239,8 @@ const resources = {
       wafTab_rules: "Rules",
       wafTab_exceptions: "Exceptions",
       wafTab_advanced: "Advanced",
+      wafAdv_global: "Global ModSecurity",
+      wafAdv_custom: "Custom ModSecurity",
       wafTab_events: "Events",
       wafRulesTitle: "CRS / NSP rules",
       wafRulesHint:

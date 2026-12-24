@@ -51,7 +51,7 @@
 | 5.5 | Decision sync → nginx deny | IDS-004 |
 | 5.6 | Manual ban/unban/TTL API | IDS-005,008 |
 | 5.7 | Allow/deny lists | IDS-006,007 |
-| 5.8 | Decisions UI (IP arama, toplu seçim/silme + onay) | IDS-009, IDS-008, UI-008 |
+| 5.8 | Decisions UI (IP arama, yenile ikonu, toplu seçim/silme + onay) | IDS-009, IDS-008, UI-008 |
 | 5.9 | Unified security events | OBS-003, API-008 |
 | 5.10 | Fail-open/closed belgeleme + gate | RISK-07 |
 | 5.11 | Ban history + timeline UI | IDS-012,013 |

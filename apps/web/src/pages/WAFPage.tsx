@@ -104,6 +104,7 @@ const defaultModSec = (): ModSecSettings => ({
 export default function WAFPage() {
   const { t } = useTranslation();
   const [tab, setTab] = useState<Tab>("policy");
+  const [advancedTab, setAdvancedTab] = useState<"global" | "custom">("global");
   const [policies, setPolicies] = useState<Policy[]>([]);
   const [crs, setCrs] = useState("");
   const [exceptions, setExceptions] = useState<Exception[]>([]);
@@ -1039,7 +1040,29 @@ export default function WAFPage() {
       )}
 
       {tab === "advanced" && (
-        <div className="grid two">
+        <div className="stack">
+          <div className="row" style={{ gap: 8, flexWrap: "wrap" }} role="tablist" aria-label={t("wafTab_advanced")}>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={advancedTab === "global"}
+              className={advancedTab === "global" ? undefined : "secondary"}
+              onClick={() => setAdvancedTab("global")}
+            >
+              {t("wafAdv_global")}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={advancedTab === "custom"}
+              className={advancedTab === "custom" ? undefined : "secondary"}
+              onClick={() => setAdvancedTab("custom")}
+            >
+              {t("wafAdv_custom")}
+            </button>
+          </div>
+
+          {advancedTab === "global" && (
           <section className="panel stack">
             <h3 className="heading-with-help">
               {t("modsecGlobalTitle")}
@@ -1171,7 +1194,9 @@ export default function WAFPage() {
               <button type="submit">{t("saveUAAllowlist")}</button>
             </form>
           </section>
+          )}
 
+          {advancedTab === "custom" && (
           <section className="panel stack">
             <h3 className="heading-with-help">
               {t("customRulesTitle")}
@@ -1227,6 +1252,7 @@ export default function WAFPage() {
               <button type="submit">{t("saveCustomRules")}</button>
             </form>
           </section>
+          )}
         </div>
       )}
 

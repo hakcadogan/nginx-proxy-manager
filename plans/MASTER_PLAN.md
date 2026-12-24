@@ -131,4 +131,5 @@ Kodlamaya geçiş: **kullanıcı onayı sonrası** ve yalnızca aktif aşama.
 | 2026-12-24 | REQ-WAF-009: WAF olay tablosunda uzun URI taşması giderildi |
 | 2026-12-24 | REQ-IDS-004: CrowdSec RFC1918 whitelist kaldırıldı; otomatik ban LAN/Docker kaynaklarında çalışır |
 | 2026-12-24 | REQ-IDS-017: tespit kaydı SIGHUP ile CrowdSec’i öldürmez; süpervizör child restart, agent ayakta |
+| 2026-12-24 | REQ-UI-007/008: IDS arama kutusu büyütüldü + yenile ikonu; WAF Gelişmiş Global/Özel ModSecurity sekmeleri. Tarayıcı smoke giriş engeli nedeniyle açık |
 | 2026-10-23 | REQ-LB-008: elle disable (`admin_disabled`) health probe ile geri açılmaz |

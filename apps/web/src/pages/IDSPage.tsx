@@ -130,6 +130,7 @@ export default function IDSPage() {
   const [searchInput, setSearchInput] = useState("");
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
   const [busy, setBusy] = useState(false);
+  const [listRefreshing, setListRefreshing] = useState(false);
 
   const totalPolicies = kindTotals.ban + kindTotals.allow + kindTotals.deny;
 
@@ -199,6 +200,36 @@ export default function IDSPage() {
       await Promise.all([loadKind(policyKind, page, q), refreshKindTotals()]);
     },
     [buckets, ipQuery, loadKind, policyKind, refreshKindTotals],
+  );
+
+  async function refreshVisibleList() {
+    setListRefreshing(true);
+    setError("");
+    try {
+      if (tab === "policies") await loadDecisions(searchInput);
+      else if (tab === "history") await loadHistory();
+      else if (tab === "timeline") await loadTimeline();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "error");
+    } finally {
+      setListRefreshing(false);
+    }
+  }
+
+  const refreshButton = (
+    <button
+      type="button"
+      className={`icon-btn secondary${listRefreshing ? " is-spinning" : ""}`}
+      title={t("refreshIdsList")}
+      aria-label={t("refreshIdsList")}
+      disabled={listRefreshing}
+      onClick={() => void refreshVisibleList()}
+    >
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+        <path d="M21 3v6h-6" />
+      </svg>
+    </button>
   );
 
   async function setEnforcementMode(mode: "active" | "passive") {
@@ -562,6 +593,7 @@ export default function IDSPage() {
             placeholder={t("searchIdsIp")}
             aria-label={t("searchIdsIp")}
           />
+          {refreshButton}
         </div>
       )}
 
@@ -659,6 +691,7 @@ export default function IDSPage() {
                 placeholder={t(`searchIds_${policyKind}`)}
                 aria-label={t(`searchIds_${policyKind}`)}
               />
+              {refreshButton}
               {selected.size > 0 && (
                 <button type="button" className="danger" disabled={busy} onClick={() => void removeSelected()}>
                   {t("bulkRemove")} ({selected.size})
