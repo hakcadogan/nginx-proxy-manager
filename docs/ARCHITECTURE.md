@@ -40,7 +40,7 @@ Self-hosted platform; **kontrol düzlemi** (API + UI + DB) ile **veri düzlemi**
 
 | Bileşen | Teknoloji | Düzlem | Görev |
 |---------|-----------|--------|-------|
-| `web` | React + TypeScript | Kontrol | Yönetim paneli, i18n TR/EN |
+| `web` | React + TypeScript | Kontrol | Yönetim paneli HTTPS, i18n TR/EN |
 | `api` | Go | Kontrol | REST API, RBAC, orchestration |
 | `db` | PostgreSQL | Kontrol | Durum, audit, config sürümleri |
 | `redis` | Redis (opsiyonel) | Kontrol | Session/cache/rate |

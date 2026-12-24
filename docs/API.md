@@ -3,7 +3,7 @@
 **Versiyon:** 1.0.0-draft  
 **Base path:** `/api/v1`  
 **OpenAPI:** geliştirmede `api/openapi.yaml` (REQ-API-002) — henüz kod yok  
-**Auth:** Session cookie veya Bearer (P01’de netleştirilir)
+**Auth:** HttpOnly + Secure session cookie (`COOKIE_SECURE`); panel HTTPS üzerinden aynı origin
 
 Bu belge uygulama öncesi **sözleşme iskeletidir**. Kesin şemalar OpenAPI’de yaşar; burada kaynak grupları, aşama eşlemesi ve güvenlik notları tutulur.
 

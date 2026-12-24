@@ -74,6 +74,7 @@ REQ-API-016, REQ-UI-014, REQ-DATA-008, REQ-AUTH-010, REQ-OPS-010, REQ-QA-011
 | Backend çeşitliliği | Adapter arayüzü; ilk hedef nftables + firewalld |
 | Drift (elle host değişimi) | Status’ta drift uyarısı; re-import |
 | Docker publish `input` bypass | `docker_publish` early forward (-10); `in` mirror; köprü/egress accept |
+| Panel HTTPS sonrası seed | `nsp-panel` hâlâ `WEB_PORT`; yayın container `443` TLS, host `443` veri düzlemi |
 
 ## 8. Bilinçli dışı
 

@@ -1,6 +1,6 @@
 {
-  "crs_rules_dir": "/tmp/owasp-crs-rules",
-  "count": 411,
+  "crs_rules_dir": "/opt/owasp-crs/rules",
+  "count": 443,
   "items": [
     {
       "id": "901001",
@@ -211,6 +211,22 @@
       "phase": 1
     },
     {
+      "id": "901360",
+      "msg": "Enabling JSON body processor for AWS JSON content types",
+      "file": "REQUEST-901-INITIALIZATION.conf",
+      "paranoia": 0,
+      "category": "other",
+      "phase": 1
+    },
+    {
+      "id": "901370",
+      "msg": "Enabling JSON body processor for +json structured syntax suffix content types",
+      "file": "REQUEST-901-INITIALIZATION.conf",
+      "paranoia": 0,
+      "category": "other",
+      "phase": 1
+    },
+    {
       "id": "901410",
       "msg": "CRS rule 901410",
       "file": "REQUEST-901-INITIALIZATION.conf",
@@ -229,6 +245,70 @@
     {
       "id": "901500",
       "msg": "Detection paranoia level configured is lower than the paranoia level itself. This is illegal. Blocking request. Aborting",
+      "file": "REQUEST-901-INITIALIZATION.conf",
+      "paranoia": 0,
+      "category": "other",
+      "phase": 1
+    },
+    {
+      "id": "901510",
+      "msg": "CRS rule 901510",
+      "file": "REQUEST-901-INITIALIZATION.conf",
+      "paranoia": 0,
+      "category": "other",
+      "phase": 1
+    },
+    {
+      "id": "901600",
+      "msg": "CRS rule 901600",
+      "file": "REQUEST-901-INITIALIZATION.conf",
+      "paranoia": 0,
+      "category": "other",
+      "phase": 1
+    },
+    {
+      "id": "901610",
+      "msg": "CRS rule 901610",
+      "file": "REQUEST-901-INITIALIZATION.conf",
+      "paranoia": 0,
+      "category": "other",
+      "phase": 1
+    },
+    {
+      "id": "901620",
+      "msg": "CRS rule 901620",
+      "file": "REQUEST-901-INITIALIZATION.conf",
+      "paranoia": 0,
+      "category": "other",
+      "phase": 1
+    },
+    {
+      "id": "901630",
+      "msg": "CRS rule 901630",
+      "file": "REQUEST-901-INITIALIZATION.conf",
+      "paranoia": 0,
+      "category": "other",
+      "phase": 1
+    },
+    {
+      "id": "901640",
+      "msg": "CRS rule 901640",
+      "file": "REQUEST-901-INITIALIZATION.conf",
+      "paranoia": 0,
+      "category": "other",
+      "phase": 1
+    },
+    {
+      "id": "901650",
+      "msg": "CRS rule 901650",
+      "file": "REQUEST-901-INITIALIZATION.conf",
+      "paranoia": 0,
+      "category": "other",
+      "phase": 1
+    },
+    {
+      "id": "901660",
+      "msg": "CRS rule 901660",
       "file": "REQUEST-901-INITIALIZATION.conf",
       "paranoia": 0,
       "category": "other",
@@ -316,7 +396,7 @@
     },
     {
       "id": "920180",
-      "msg": "POST without Content-Length or Transfer-Encoding headers",
+      "msg": "POST without Content-Length and Transfer-Encoding headers",
       "file": "REQUEST-920-PROTOCOL-ENFORCEMENT.conf",
       "paranoia": 1,
       "category": "protocol",
@@ -508,7 +588,7 @@
     },
     {
       "id": "920340",
-      "msg": "Request Containing Content, but Missing Content-Type header",
+      "msg": "Content-Type header missing from request with non-zero Content-Length",
       "file": "REQUEST-920-PROTOCOL-ENFORCEMENT.conf",
       "paranoia": 1,
       "category": "protocol",
@@ -683,6 +763,14 @@
       "phase": 1
     },
     {
+      "id": "920539",
+      "msg": "CRS rule 920539",
+      "file": "REQUEST-920-PROTOCOL-ENFORCEMENT.conf",
+      "paranoia": 0,
+      "category": "PROTOCOL-ENFORCEMENT",
+      "phase": 2
+    },
+    {
       "id": "920540",
       "msg": "Possible Unicode character bypass detected",
       "file": "REQUEST-920-PROTOCOL-ENFORCEMENT.conf",
@@ -709,6 +797,30 @@
     {
       "id": "920620",
       "msg": "Multiple Content-Type Request Headers",
+      "file": "REQUEST-920-PROTOCOL-ENFORCEMENT.conf",
+      "paranoia": 1,
+      "category": "protocol",
+      "phase": 1
+    },
+    {
+      "id": "920640",
+      "msg": "Content-Type header missing from request with body",
+      "file": "REQUEST-920-PROTOCOL-ENFORCEMENT.conf",
+      "paranoia": 1,
+      "category": "protocol",
+      "phase": 2
+    },
+    {
+      "id": "920650",
+      "msg": "HTTP method override attempt via _method parameter",
+      "file": "REQUEST-920-PROTOCOL-ENFORCEMENT.conf",
+      "paranoia": 2,
+      "category": "protocol",
+      "phase": 2
+    },
+    {
+      "id": "920660",
+      "msg": "Obsolete Request-Range header detected",
       "file": "REQUEST-920-PROTOCOL-ENFORCEMENT.conf",
       "paranoia": 1,
       "category": "protocol",
@@ -843,6 +955,14 @@
       "phase": 1
     },
     {
+      "id": "921290",
+      "msg": "Unicode line terminator in request filename detected",
+      "file": "REQUEST-921-PROTOCOL-ATTACK.conf",
+      "paranoia": 1,
+      "category": "protocol",
+      "phase": 1
+    },
+    {
       "id": "921421",
       "msg": "Content-Type header: Dangerous content type outside the mime type declaration",
       "file": "REQUEST-921-PROTOCOL-ATTACK.conf",
@@ -891,6 +1011,30 @@
       "phase": 2
     },
     {
+      "id": "922140",
+      "msg": "CRS rule 922140",
+      "file": "REQUEST-922-MULTIPART-ATTACK.conf",
+      "paranoia": 0,
+      "category": "multipart-header",
+      "phase": 2
+    },
+    {
+      "id": "922150",
+      "msg": "CRS rule 922150",
+      "file": "REQUEST-922-MULTIPART-ATTACK.conf",
+      "paranoia": 0,
+      "category": "multipart-header",
+      "phase": 2
+    },
+    {
+      "id": "922160",
+      "msg": "CRS rule 922160",
+      "file": "REQUEST-922-MULTIPART-ATTACK.conf",
+      "paranoia": 0,
+      "category": "multipart-header",
+      "phase": 2
+    },
+    {
       "id": "930100",
       "msg": "Path Traversal Attack (/../) or (/.../)",
       "file": "REQUEST-930-APPLICATION-ATTACK-LFI.conf",
@@ -931,6 +1075,14 @@
       "phase": 1
     },
     {
+      "id": "930140",
+      "msg": "Restricted File Access Attempt: AI Coding Assistant Artifact",
+      "file": "REQUEST-930-APPLICATION-ATTACK-LFI.conf",
+      "paranoia": 1,
+      "category": "lfi",
+      "phase": 1
+    },
+    {
       "id": "931100",
       "msg": "Possible Remote File Inclusion (RFI) Attack: URL Parameter using IP Address",
       "file": "REQUEST-931-APPLICATION-ATTACK-RFI.conf",
@@ -964,7 +1116,7 @@
     },
     {
       "id": "931131",
-      "msg": "Possible Remote File Inclusion (RFI) Attack: Off-Domain Reference/Link",
+      "msg": "Possible Remote File Inclusion (RFI) Attack",
       "file": "REQUEST-931-APPLICATION-ATTACK-RFI.conf",
       "paranoia": 2,
       "category": "rfi",
@@ -1164,7 +1316,7 @@
     },
     {
       "id": "932238",
-      "msg": "Remote Command Execution: Unix Shell Code Found in REQUEST_HEADERS",
+      "msg": "Remote Command Execution: Unix Command Injection (no excluded words)",
       "file": "REQUEST-932-APPLICATION-ATTACK-RCE.conf",
       "paranoia": 3,
       "category": "rce",
@@ -1214,7 +1366,7 @@
       "id": "932271",
       "msg": "Remote Command Execution: Unix Shell Expression Found",
       "file": "REQUEST-932-APPLICATION-ATTACK-RCE.conf",
-      "paranoia": 2,
+      "paranoia": 3,
       "category": "rce",
       "phase": 2
     },
@@ -1231,6 +1383,14 @@
       "msg": "Remote Command Execution: Brace Expansion Found",
       "file": "REQUEST-932-APPLICATION-ATTACK-RCE.conf",
       "paranoia": 2,
+      "category": "rce",
+      "phase": 2
+    },
+    {
+      "id": "932290",
+      "msg": "Remote Command Execution: Quote evasion Found",
+      "file": "REQUEST-932-APPLICATION-ATTACK-RCE.conf",
+      "paranoia": 3,
       "category": "rce",
       "phase": 2
     },
@@ -1299,6 +1459,22 @@
       "phase": 2
     },
     {
+      "id": "932340",
+      "msg": "Remote Command Execution: Direct Unix Command Execution (No Arguments)",
+      "file": "REQUEST-932-APPLICATION-ATTACK-RCE.conf",
+      "paranoia": 1,
+      "category": "rce",
+      "phase": 2
+    },
+    {
+      "id": "932350",
+      "msg": "Remote Command Execution: Direct Unix Command Execution (No Arguments)",
+      "file": "REQUEST-932-APPLICATION-ATTACK-RCE.conf",
+      "paranoia": 3,
+      "category": "rce",
+      "phase": 2
+    },
+    {
       "id": "932370",
       "msg": "Remote Command Execution: Windows Command Injection",
       "file": "REQUEST-932-APPLICATION-ATTACK-RCE.conf",
@@ -1319,6 +1495,22 @@
       "msg": "Remote Command Execution: Windows Command Injection",
       "file": "REQUEST-932-APPLICATION-ATTACK-RCE.conf",
       "paranoia": 1,
+      "category": "rce",
+      "phase": 2
+    },
+    {
+      "id": "932390",
+      "msg": "Remote Command Execution: Shell Fork Bomb",
+      "file": "REQUEST-932-APPLICATION-ATTACK-RCE.conf",
+      "paranoia": 2,
+      "category": "rce",
+      "phase": 2
+    },
+    {
+      "id": "932400",
+      "msg": "RCE Bypass Technique: positional shell parameter",
+      "file": "REQUEST-932-APPLICATION-ATTACK-RCE.conf",
+      "paranoia": 3,
       "category": "rce",
       "phase": 2
     },
@@ -1483,6 +1675,14 @@
       "phase": 2
     },
     {
+      "id": "933220",
+      "msg": "PHP Injection Attack: PHP Session File Upload Attempt",
+      "file": "REQUEST-933-APPLICATION-ATTACK-PHP.conf",
+      "paranoia": 1,
+      "category": "injection-php",
+      "phase": 2
+    },
+    {
       "id": "934100",
       "msg": "Node.js Injection Attack 1/2",
       "file": "REQUEST-934-APPLICATION-ATTACK-GENERIC.conf",
@@ -1563,6 +1763,38 @@
       "phase": 2
     },
     {
+      "id": "934190",
+      "msg": "Possible Server Side Request Forgery (SSRF) Attack: Scheme-less localhost or internal hostname detected",
+      "file": "REQUEST-934-APPLICATION-ATTACK-GENERIC.conf",
+      "paranoia": 1,
+      "category": "ssrf",
+      "phase": 2
+    },
+    {
+      "id": "934200",
+      "msg": "Server-Side Template Injection (SSTI) Attack",
+      "file": "REQUEST-934-APPLICATION-ATTACK-GENERIC.conf",
+      "paranoia": 1,
+      "category": "ssti",
+      "phase": 2
+    },
+    {
+      "id": "934210",
+      "msg": "ORM Lookup Operator Injection",
+      "file": "REQUEST-934-APPLICATION-ATTACK-GENERIC.conf",
+      "paranoia": 3,
+      "category": "injection-generic",
+      "phase": 2
+    },
+    {
+      "id": "934220",
+      "msg": "ORM Lookup Operator Injection via Nested Traversal",
+      "file": "REQUEST-934-APPLICATION-ATTACK-GENERIC.conf",
+      "paranoia": 2,
+      "category": "injection-generic",
+      "phase": 2
+    },
+    {
       "id": "941010",
       "msg": "CRS rule 941010",
       "file": "REQUEST-941-APPLICATION-ATTACK-XSS.conf",
@@ -1598,7 +1830,7 @@
       "id": "941120",
       "msg": "XSS Filter - Category 2: Event Handler Vector",
       "file": "REQUEST-941-APPLICATION-ATTACK-XSS.conf",
-      "paranoia": 2,
+      "paranoia": 1,
       "category": "xss",
       "phase": 2
     },
@@ -1860,6 +2092,30 @@
     },
     {
       "id": "942130",
+      "msg": "CRS rule 942130",
+      "file": "REQUEST-942-APPLICATION-ATTACK-SQLI.conf",
+      "paranoia": 0,
+      "category": "sqli",
+      "phase": 2
+    },
+    {
+      "id": "942131",
+      "msg": "CRS rule 942131",
+      "file": "REQUEST-942-APPLICATION-ATTACK-SQLI.conf",
+      "paranoia": 0,
+      "category": "sqli",
+      "phase": 2
+    },
+    {
+      "id": "942132",
+      "msg": "CRS rule 942132",
+      "file": "REQUEST-942-APPLICATION-ATTACK-SQLI.conf",
+      "paranoia": 0,
+      "category": "sqli",
+      "phase": 2
+    },
+    {
+      "id": "942133",
       "msg": "SQL Injection Attack: SQL Boolean-based attack detected",
       "file": "REQUEST-942-APPLICATION-ATTACK-SQLI.conf",
       "paranoia": 2,
@@ -1867,7 +2123,7 @@
       "phase": 2
     },
     {
-      "id": "942131",
+      "id": "942134",
       "msg": "SQL Injection Attack: SQL Boolean-based attack detected",
       "file": "REQUEST-942-APPLICATION-ATTACK-SQLI.conf",
       "paranoia": 2,
@@ -1932,7 +2188,7 @@
     },
     {
       "id": "942190",
-      "msg": "Detects MSSQL code execution and information gathering attempts",
+      "msg": "Detects SQL code execution and information gathering attempts",
       "file": "REQUEST-942-APPLICATION-ATTACK-SQLI.conf",
       "paranoia": 1,
       "category": "sqli",
@@ -2124,7 +2380,7 @@
     },
     {
       "id": "942390",
-      "msg": "SQL Injection Attack",
+      "msg": "SQL Injection Attack using (X)OR",
       "file": "REQUEST-942-APPLICATION-ATTACK-SQLI.conf",
       "paranoia": 2,
       "category": "sqli",
@@ -2195,24 +2451,8 @@
       "phase": 2
     },
     {
-      "id": "942441",
-      "msg": "CRS rule 942441",
-      "file": "REQUEST-942-APPLICATION-ATTACK-SQLI.conf",
-      "paranoia": 0,
-      "category": "ATTACK-SQLI",
-      "phase": 2
-    },
-    {
-      "id": "942442",
-      "msg": "CRS rule 942442",
-      "file": "REQUEST-942-APPLICATION-ATTACK-SQLI.conf",
-      "paranoia": 0,
-      "category": "ATTACK-SQLI",
-      "phase": 2
-    },
-    {
       "id": "942450",
-      "msg": "SQL Hex Encoding Identified",
+      "msg": "SQL Bin or Hex Encoding Identified",
       "file": "REQUEST-942-APPLICATION-ATTACK-SQLI.conf",
       "paranoia": 2,
       "category": "sqli",
@@ -2325,6 +2565,14 @@
     {
       "id": "942560",
       "msg": "MySQL Scientific Notation payload detected",
+      "file": "REQUEST-942-APPLICATION-ATTACK-SQLI.conf",
+      "paranoia": 1,
+      "category": "sqli",
+      "phase": 2
+    },
+    {
+      "id": "942570",
+      "msg": "Detects SQL code execution and information gathering attempts",
       "file": "REQUEST-942-APPLICATION-ATTACK-SQLI.conf",
       "paranoia": 1,
       "category": "sqli",
@@ -2827,6 +3075,14 @@
       "phase": 4
     },
     {
+      "id": "953130",
+      "msg": "Output of phpinfo function",
+      "file": "RESPONSE-953-DATA-LEAKAGES-PHP.conf",
+      "paranoia": 1,
+      "category": "disclosure",
+      "phase": 4
+    },
+    {
       "id": "954100",
       "msg": "Disclosure of IIS install location",
       "file": "RESPONSE-954-DATA-LEAKAGES-IIS.conf",
@@ -3094,7 +3350,7 @@
       "id": "956110",
       "msg": "Ruby source code leakage",
       "file": "RESPONSE-956-DATA-LEAKAGES-RUBY.conf",
-      "paranoia": 1,
+      "paranoia": 2,
       "category": "disclosure",
       "phase": 4
     },

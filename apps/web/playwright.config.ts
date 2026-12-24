@@ -1,6 +1,6 @@
 import { defineConfig, devices } from "@playwright/test";
 
-const baseURL = process.env.BASE_URL || "http://localhost:28080";
+const baseURL = process.env.BASE_URL || "https://localhost:28080";
 
 export default defineConfig({
   testDir: "./e2e",
@@ -11,6 +11,7 @@ export default defineConfig({
   reporter: [["list"]],
   use: {
     baseURL,
+    ignoreHTTPSErrors: true,
     trace: "on-first-retry",
     ...devices["Desktop Chrome"],
   },

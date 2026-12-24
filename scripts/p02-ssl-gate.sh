@@ -2,7 +2,8 @@
 # P02 SSL gate (REQ-SSL-001/002/003/007/008/012/013, REQ-API-005).
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-BASE="${BASE_URL:-http://localhost:28080}"
+BASE="${BASE_URL:-https://localhost:28080}"
+curl() { command curl -k "$@"; }
 ADMIN_PASS="${ADMIN_PASS:-super-secret-12}"
 CK="$(mktemp)"
 trap 'rm -f "$CK" /tmp/ss.pem /tmp/ss.key /tmp/ca.pem /tmp/ca.key /tmp/leaf.json /tmp/leak.json' EXIT

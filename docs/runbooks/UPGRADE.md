@@ -26,3 +26,5 @@
 
 - Private key’ler backup JSON’da yoktur; sertifika dosya volume’u ayrı yedeklenmeli
 - CrowdSec hub koleksiyonları image pin’i ile gelir
+- İmaj pinleri: Postgres `16.16-alpine` (mevcut 16 volume; 19’a geçiş dump/restore ister), Redis `8.12.2-alpine`, CRS `4.32.0`, CrowdSec `v1.8.3`. Major DB yükseltmesi bu runbook’un parçası değildir.
+- Panel HTTPS: `PUBLIC_ORIGIN=https://...`, `COOKIE_SECURE=true`; `WEB_PORT` container `443`’e map edilir. Kendi sertifikanız için `data/certs/_panel/fullchain.pem` ve `privkey.pem` koyup `web`’i yeniden başlatın.

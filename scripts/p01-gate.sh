@@ -3,7 +3,8 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 COMPOSE=(docker compose -f "$ROOT/deploy/docker-compose.yml")
-BASE="${BASE_URL:-http://localhost:28080}"
+BASE="${BASE_URL:-https://localhost:28080}"
+curl() { command curl -k "$@"; }
 AGENT_TOKEN="$(grep -E '^CONFIG_AGENT_TOKEN=' "$ROOT/deploy/.env" | cut -d= -f2-)"
 CK="$(mktemp)"
 trap 'rm -f "$CK" /tmp/viewer-del.json /tmp/chaos.json /tmp/neg.json' EXIT

@@ -67,6 +67,7 @@
 - ACME hesap anahtarları secret store.
 - Cloudflare API token: DNS edit scope minimum; secret file/env.
 - Min TLS 1.2; zayıf cipher setleri yasak.
+- Yönetim paneli `WEB_PORT` üzerinde TLS sonlandırır (`data/certs/_panel`). Host `443` veri düzlemine aittir.
 
 ## 6. WAF ve IDS güvenlik politikası
 

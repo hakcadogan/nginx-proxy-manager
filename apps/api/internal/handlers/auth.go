@@ -203,8 +203,8 @@ func (h *AuthHandler) Logout(w http.ResponseWriter, r *http.Request) {
 		_ = h.Sessions.Delete(r.Context(), c.Value)
 	}
 	expired := time.Unix(0, 0)
-	http.SetCookie(w, &http.Cookie{Name: h.Cfg.CookieName, Value: "", Path: "/", Expires: expired, MaxAge: -1, HttpOnly: true})
-	http.SetCookie(w, &http.Cookie{Name: h.Cfg.CSRFCookieName, Value: "", Path: "/", Expires: expired, MaxAge: -1})
+	http.SetCookie(w, &http.Cookie{Name: h.Cfg.CookieName, Value: "", Path: "/", Expires: expired, MaxAge: -1, HttpOnly: true, Secure: h.Cfg.CookieSecure, SameSite: http.SameSiteLaxMode})
+	http.SetCookie(w, &http.Cookie{Name: h.Cfg.CSRFCookieName, Value: "", Path: "/", Expires: expired, MaxAge: -1, Secure: h.Cfg.CookieSecure, SameSite: http.SameSiteLaxMode})
 	WriteJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 }
 

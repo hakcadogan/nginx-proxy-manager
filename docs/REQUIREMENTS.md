@@ -269,7 +269,7 @@ Bu belge proje kapsamının **tek kaynağıdır**. Her gereksinimin benzersiz ID
 | ID | Açıklama | Aşama | Modül | Bağımlılık | Durum | Kabul kriteri | Doğrulama testi |
 |----|----------|-------|-------|------------|-------|---------------|-----------------|
 | REQ-AUTH-001 | Kullanıcı modeli + parola hash (argon2id) | P01 | auth | REQ-DATA-001 | VERIFIED | Hash doğrulanır | Unit |
-| REQ-AUTH-002 | Session / JWT güvenli oturum | P01 | auth | REQ-AUTH-001 | VERIFIED | HttpOnly cookie veya secure JWT | Auth E2E |
+| REQ-AUTH-002 | Session / JWT güvenli oturum | P01 | auth | REQ-AUTH-001 | VERIFIED | HttpOnly + Secure cookie; panel HTTPS | Auth E2E |
 | REQ-AUTH-003 | RBAC rolleri (Admin, Operator, Viewer) | P01 | auth | REQ-AUTH-001 | VERIFIED | Yetkisiz 403 | Authz test |
 | REQ-AUTH-004 | İzin matrisi endpoint bazlı | P01 | auth | REQ-AUTH-003 | VERIFIED | Matris dokümante + enforce | Table-driven test |
 | REQ-AUTH-005 | İlk admin bootstrap (güvenli) | P01 | auth | REQ-AUTH-001 | VERIFIED | Tek seferlik kurulum | Bootstrap E2E |

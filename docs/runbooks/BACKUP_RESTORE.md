@@ -3,8 +3,8 @@
 ## Export
 
 ```bash
-curl -fsS -b cookies.txt -H "X-CSRF-Token: $CSRF" \
-  http://localhost:28080/api/v1/backup -o nsp-backup.json
+curl -kfsS -b cookies.txt -H "X-CSRF-Token: $CSRF" \
+  https://localhost:28080/api/v1/backup -o nsp-backup.json
 ```
 
 İçerik: host’lar, upstream’ler, sertifika **meta**, WAF/IP politikaları, platform ayarları, son applied config özeti.  

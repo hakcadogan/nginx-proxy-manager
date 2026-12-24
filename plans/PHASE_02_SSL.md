@@ -78,7 +78,7 @@ bash scripts/p02-ssl-gate.sh
 cd apps/api && go test ./internal/certs ./internal/nginxcfg
 ```
 
-Panel SSL: http://localhost:28080/ssl — HTTPS data plane: https://localhost:8443
+Panel SSL: https://localhost:28080/ssl — HTTPS data plane: https://localhost:8443
 
 ## 7. Doğrulama testleri
 

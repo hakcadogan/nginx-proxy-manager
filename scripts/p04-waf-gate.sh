@@ -2,7 +2,8 @@
 # P04 WAF gate (REQ-WAF-001..012, REQ-RATE-004, REQ-API-007).
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-BASE="${BASE_URL:-http://localhost:28080}"
+BASE="${BASE_URL:-https://localhost:28080}"
+curl() { command curl -k "$@"; }
 EDGE="${EDGE_URL:-http://localhost:8088}"
 ADMIN_PASS="${ADMIN_PASS:-super-secret-12}"
 CK="$(mktemp)"

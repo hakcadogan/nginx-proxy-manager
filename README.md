@@ -21,7 +21,7 @@ cd deploy
 docker compose up --build -d
 ```
 
-- Yönetim paneli: http://localhost:28080 (`WEB_PORT`, varsayılan 28080)  
+- Yönetim paneli: https://localhost:28080 (`WEB_PORT`, varsayılan 28080; ilk kurulumda kendinden imzalı sertifika)  
 - Veri düzlemi Nginx: http://localhost:8088  
 - İlk giriş: panelde bootstrap (`.env` içindeki `BOOTSTRAP_TOKEN`) + admin e-posta/parola (min 12 karakter)
 - Saat dilimi: `.env` içinde `TZ=Europe/Istanbul` (nginx access/error log `$time_local`; API JSON zamanları UTC RFC3339 kalır, panel tarayıcı yerel saatine çevirir)
@@ -36,7 +36,7 @@ cd deploy && docker compose up --build -d
 
 ### Mimari kilitler (P01)
 
-- Oturum: HttpOnly cookie + CSRF (`X-CSRF-Token`)
+- Oturum: HttpOnly + Secure cookie + CSRF (`X-CSRF-Token`); panel HTTPS (`WEB_PORT` → container 443)
 - Config agent: ayrı binary, Docker socket **yok**
 - Redis: session için zorunlu
 - Raw nginx snippet: kapalı

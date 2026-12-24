@@ -76,6 +76,7 @@
 - [x] Ban history API (`/ids/history`)
 - [x] Korumalı CIDR ban reddi + CrowdSec skip
 - [x] Tespit eşikleri UI + crowdsec-agent apply; kayıt CrowdSec konteynerini düşürmez (REQ-IDS-017)
+- [x] CrowdSec imaj pin’i `v1.8.3` (REQ-IDS-001); hub/entrypoint uyumu compose health ile doğrulanır
 - [x] CSV/toplu IP ekleme + listede gerekçe kolonu (REQ-IDS-018)
 - [ ] GeoIP (DEFERRED)
 

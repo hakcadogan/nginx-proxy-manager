@@ -2,7 +2,8 @@
 # P06 production gate — AUTH/OBS/API/OPS/PROXY/RATE/QA
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-BASE="${BASE_URL:-http://localhost:28080}"
+BASE="${BASE_URL:-https://localhost:28080}"
+curl() { command curl -k "$@"; }
 ADMIN_PASS="${ADMIN_PASS:-super-secret-12}"
 CK="$(mktemp)"
 trap 'rm -f "$CK"' EXIT

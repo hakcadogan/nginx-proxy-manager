@@ -2,7 +2,8 @@
 # P03 LB gate (REQ-LB-001..011, REQ-PROXY-012, REQ-API-006).
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-BASE="${BASE_URL:-http://localhost:28080}"
+BASE="${BASE_URL:-https://localhost:28080}"
+curl() { command curl -k "$@"; }
 ADMIN_PASS="${ADMIN_PASS:-super-secret-12}"
 CK="$(mktemp)"
 trap 'rm -f "$CK" /tmp/lb-*.json' EXIT

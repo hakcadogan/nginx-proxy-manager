@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # REQ-QA-008 — lightweight load smoke against panel health
 set -euo pipefail
-BASE="${BASE_URL:-http://localhost:28080}"
+BASE="${BASE_URL:-https://localhost:28080}"
+curl() { command curl -k "$@"; }
 N="${N:-50}"
 fail=0
 for i in $(seq 1 "$N"); do

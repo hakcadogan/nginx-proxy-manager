@@ -68,6 +68,8 @@ P01 MVP ──► P02 SSL ──► P03 LB ──► P04 WAF ──► P05 IDS/I
 | RISK-24 | Host `/var/log` RO mount + sshd collection hub 403 | SSH IDS idle / hub install fail | Dokümante; COLLECTIONS env; WSL’de auth.log yoksa idle OK | P05 |
 | RISK-26 | CrowdSec hub RFC1918 whitelist | Docker/WSL/LAN istemcileri hiç banlanmaz | NSP loopback-only whitelist; yönetim CIDR protected | P05 |
 | RISK-25 | Docker publish portları `input` politikasını bypass eder | 0.0.0.0 yayınları herkese açık kalır | nft `docker_publish` -200 + `DOCKER-USER` jump/ctorigdstport; status `docker_user_active`; agent reinstall+Apply | P07 |
+| RISK-27 | Panel HTTPS + `COOKIE_SECURE` / `PUBLIC_ORIGIN` uyumsuzluğu | Login çerezi düşer veya CSRF origin reddeder | Compose varsayılanı HTTPS; `.env` origin’i tarayıcı URL’si ile eşleştir; self-signed için tarayıcı uyarısı | P01/P06 |
+| RISK-28 | CRS 4.32 / CrowdSec 1.8 / Redis 8 yükseltmesi | Kural davranışı, IDS volume veya oturum deposu kırılabilir | Pin + katalog yenileme; compose recreate sonrası health; Postgres major 16’da bırakıldı | P04/P05/P06 |
 
 ## 5. Tanım: “bitti” (Definition of Done)
 
@@ -133,4 +135,6 @@ Kodlamaya geçiş: **kullanıcı onayı sonrası** ve yalnızca aktif aşama.
 | 2026-12-24 | REQ-IDS-017: tespit kaydı SIGHUP ile CrowdSec’i öldürmez; süpervizör child restart, agent ayakta |
 | 2026-12-24 | REQ-UI-007/008: IDS arama kutusu büyütüldü + yenile ikonu; WAF Gelişmiş Global/Özel ModSecurity sekmeleri. Tarayıcı smoke giriş engeli nedeniyle açık |
 | 2026-12-24 | REQ-IDS-009: CrowdSec aynı IP için birden fazla karar üretince ban listesi IP başına tek satır |
+| 2026-12-24 | REQ-AUTH-002: yönetim paneli WEB_PORT üzerinde HTTPS; oturum çerezi Secure |
+| 2026-12-24 | REQ-QA-007/REQ-WAF-002/REQ-IDS-001: npm/Go/imaj pinleri güncel sürümlere çekildi (CRS 4.32.0, CrowdSec v1.8.3, Redis 8.12.2, Postgres 16.16) |
 | 2026-10-23 | REQ-LB-008: elle disable (`admin_disabled`) health probe ile geri açılmaz |
