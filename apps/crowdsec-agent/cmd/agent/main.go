@@ -4,11 +4,14 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
+	"syscall"
 	"time"
 )
 
@@ -92,28 +95,62 @@ func main() {
 }
 
 func reloadCrowdSec() (string, error) {
-	// Never blind-HUP PID 1: during boot PID 1 is docker_start.sh; HUP restarts the
-	// entrypoint and drops in-flight agent HTTP (clients see EOF).
-	// pkill -x matches the crowdsec binary only (not crowdsec-agent).
-	out, err := exec.Command("pkill", "-HUP", "-x", "crowdsec").CombinedOutput()
-	if err == nil {
-		return string(out), nil
+	// CrowdSec in this image runs with daemonize:false, so SIGHUP is not a reload:
+	// the foreground process exits and Docker restarts the container (:8091 refused).
+	// PID 1 is the NSP supervisor; SIGUSR1 restarts only the CrowdSec child.
+	if !pid1IsSupervisor() {
+		return "", fmt.Errorf("crowdsec supervisor is not pid 1")
 	}
-	if pid1IsCrowdSec() {
-		out2, err2 := exec.Command("kill", "-HUP", "1").CombinedOutput()
-		return string(out2), err2
+	before := crowdsecPID()
+	if err := syscall.Kill(1, syscall.SIGUSR1); err != nil {
+		return "", fmt.Errorf("signal supervisor: %w", err)
 	}
-	// Still booting: overrides are on disk (+ /nsp-overrides); entrypoint re-applies them.
-	return fmt.Sprintf("deferred: crowdsec not ready yet (%v: %s)", err, strings.TrimSpace(string(out))), nil
+	deadline := time.Now().Add(90 * time.Second)
+	sawStop := before == 0
+	for time.Now().Before(deadline) {
+		pid := crowdsecPID()
+		if pid == 0 || (before != 0 && pid != before) {
+			sawStop = true
+		}
+		if sawStop && pid != 0 && pid != before && lapiUp() {
+			// LAPI binds before scenarios finish loading; wait until the new pid stays up.
+			time.Sleep(2 * time.Second)
+			if crowdsecPID() == pid && lapiUp() {
+				return "restarted", nil
+			}
+		}
+		time.Sleep(250 * time.Millisecond)
+	}
+	return "", fmt.Errorf("crowdsec did not come back after reload")
 }
 
-func pid1IsCrowdSec() bool {
+func pid1IsSupervisor() bool {
 	b, err := os.ReadFile("/proc/1/cmdline")
 	if err != nil {
 		return false
 	}
-	cmd := string(b)
-	return strings.Contains(cmd, "crowdsec") && !strings.Contains(cmd, "crowdsec-agent") && !strings.Contains(cmd, "docker_start")
+	return strings.Contains(string(b), "docker-entrypoint-nsp.sh")
+}
+
+func crowdsecPID() int {
+	out, err := exec.Command("pgrep", "-n", "-x", "crowdsec").Output()
+	if err != nil {
+		return 0
+	}
+	pid, err := strconv.Atoi(strings.TrimSpace(string(out)))
+	if err != nil {
+		return 0
+	}
+	return pid
+}
+
+func lapiUp() bool {
+	conn, err := net.DialTimeout("tcp", "127.0.0.1:8080", 500*time.Millisecond)
+	if err != nil {
+		return false
+	}
+	_ = conn.Close()
+	return true
 }
 
 func auth(token string, next http.HandlerFunc) http.HandlerFunc {

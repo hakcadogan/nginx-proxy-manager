@@ -163,7 +163,8 @@ services:
       - ./crowdsec/whitelists.yaml:/opt/nsp/whitelists.yaml:ro
     networks: [data, control]
     healthcheck:
-      test: ["CMD", "cscli", "version"]
+      # Engine alone is not enough: detection save needs crowdsec-agent on :8091 (REQ-IDS-017).
+      test: ["CMD-SHELL", "cscli version >/dev/null && wget -qO- http://127.0.0.1:8091/health | grep -q ok"]
       interval: 15s
       timeout: 5s
       retries: 20

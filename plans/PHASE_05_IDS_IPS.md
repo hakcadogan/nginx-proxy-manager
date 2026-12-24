@@ -75,7 +75,7 @@
 - [x] LAPI dışarıya kapalı (port publish yok)
 - [x] Ban history API (`/ids/history`)
 - [x] Korumalı CIDR ban reddi + CrowdSec skip
-- [x] Tespit eşikleri UI + crowdsec-agent apply (REQ-IDS-017)
+- [x] Tespit eşikleri UI + crowdsec-agent apply; kayıt CrowdSec konteynerini düşürmez (REQ-IDS-017)
 - [x] CSV/toplu IP ekleme + listede gerekçe kolonu (REQ-IDS-018)
 - [ ] GeoIP (DEFERRED)
 
@@ -92,7 +92,7 @@
 
 ## 9. Riskler
 
-RISK-07, yanlış allowlist ile koruma delme, log format değişince acquisition kırılması.
+RISK-07, yanlış allowlist ile koruma delme, log format değişince acquisition kırılması. RISK-16: foreground CrowdSec SIGHUP ile ölür; kayıt süpervizör üzerinden child restart.
 
 ## 10. Çıkış
 

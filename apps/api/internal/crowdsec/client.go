@@ -99,9 +99,9 @@ func (c *Client) ApplyDetection(ctx context.Context, files map[string]string) er
 		req.Header.Set("Content-Type", "application/json")
 		req.Header.Set("X-Agent-Token", c.AgentToken)
 		hc := c.httpClient()
-		// Detection apply may HUP CrowdSec; allow longer than LAPI polls.
-		if hc.Timeout > 0 && hc.Timeout < 30*time.Second {
-			hc = &http.Client{Timeout: 30 * time.Second}
+		// Detection apply restarts the CrowdSec child and waits until LAPI is back.
+		if hc.Timeout > 0 && hc.Timeout < 90*time.Second {
+			hc = &http.Client{Timeout: 90 * time.Second}
 		}
 		res, err := hc.Do(req)
 		if err != nil {

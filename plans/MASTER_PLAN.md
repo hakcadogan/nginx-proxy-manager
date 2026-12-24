@@ -57,7 +57,7 @@ P01 MVP ──► P02 SSL ──► P03 LB ──► P04 WAF ──► P05 IDS/I
 | RISK-13 | Host bind `data/logs` + `data/nginx` izinleri (root yazımı) | Host kullanıcı düzenleyemez | Entrypoint `a+rwX`; dokümante | P01/OPS |
 | RISK-14 | CrowdSec scenario override yanlış eşik | False positive ban / kaçan tarama | Allowlist alanlar + Validate; serbest YAML yok (REQ-IDS-017) | P05 |
 | RISK-15 | CrowdSec LAPI machine credentials desync / CAPI 403 | Engine restart loop | Volume reset + `DISABLE_ONLINE_API=true` (lab) | P05 |
-| RISK-16 | Boot-time HUP before CrowdSec signal handlers | exit 2 restart loop; agent unreachable | Entrypoint: copy overrides without HUP; agent `kill -HUP 1` only after stable | P05 |
+| RISK-16 | CrowdSec Docker `daemonize: false` iken SIGHUP süreci öldürür | Tespit kaydı `:8091` connection refused; ban sayaçları sıfırlanır | PID 1 süpervizör; agent `SIGUSR1` ile yalnız CrowdSec child restart; HUP yok | P05 |
 | RISK-17 | Access list peer mode + missing trusted_proxies / stale CF CIDRs | Yanlış 403 veya kenar bypass | UI uyarısı; Cloudflare preset pin + doküman; trusted_proxies hatırlatması | P06 |
 | RISK-18 | HSTS preload / includeSubDomains + HTTPS’siz alt domain | Alt domain erişim kaybı | UI HelpTip uyarısı; max-age=0 ile kapatma; preload yalnız includeSubDomains ile | P06 |
 | RISK-19 | Host firewall tam yönetim ile SSH / panel kilidi | Host erişim kaybı | Snapshot+rollback; management CIDR/SSH guard (FW-007); dry-run | P07 |
@@ -130,4 +130,5 @@ Kodlamaya geçiş: **kullanıcı onayı sonrası** ve yalnızca aktif aşama.
 | 2026-12-24 | REQ-OBS-002: `/logs` access/error gruplama + status/method/level filtre |
 | 2026-12-24 | REQ-WAF-009: WAF olay tablosunda uzun URI taşması giderildi |
 | 2026-12-24 | REQ-IDS-004: CrowdSec RFC1918 whitelist kaldırıldı; otomatik ban LAN/Docker kaynaklarında çalışır |
+| 2026-12-24 | REQ-IDS-017: tespit kaydı SIGHUP ile CrowdSec’i öldürmez; süpervizör child restart, agent ayakta |
 | 2026-10-23 | REQ-LB-008: elle disable (`admin_disabled`) health probe ile geri açılmaz |

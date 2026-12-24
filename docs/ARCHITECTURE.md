@@ -133,6 +133,7 @@ Upstream değişiklikleri conf regenerate + reload gerektirir.
 - Hub RFC1918 whitelist kapalı: Docker/WSL/LAN istemcileri senaryolara girer; yalnızca loopback whitelist. Yönetim ağları `ids_protected_cidrs` ile ban dışıdır.
 - Collections (varsayılan): `crowdsecurity/nginx`, `http-cve`, `sshd`.
 - Bouncer: kontrol düzlemi sync → nginx `deny` (Lua bouncer yok).
+- Tespit kaydı (`REQ-IDS-017`): agent allowlist YAML yazar; PID 1 süpervizör CrowdSec child’ını yeniden başlatır. Foreground `daemonize: false` iken SIGHUP kullanılmaz.
 - LAPI yalnızca bouncer + API (okuma/karar) erişimine açık.
 - Allow/deny listeleri hem CrowdSec hem (gerekirse) nginx `allow`/`deny` ile tutarlı tutulur.
 

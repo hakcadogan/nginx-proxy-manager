@@ -76,9 +76,8 @@ start_crowdsec_agent() {
 apply_nsp_whitelist
 start_crowdsec_agent
 
-# Re-apply overrides after hub/collections settle — do NOT HUP here.
-# Early HUP (before CrowdSec installs signal handlers) terminates the process
-# and causes a restart loop (exit 2), which also makes the agent unreachable.
+# Re-apply overrides after hub/collections settle — do NOT signal CrowdSec here.
+# Foreground CrowdSec (daemonize: false) does not reload on HUP; HUP kills PID 1.
 (
   trap '' HUP
   for _ in $(seq 1 60); do
@@ -91,4 +90,29 @@ start_crowdsec_agent
   done
 ) &
 
-exec /docker_start.sh
+# PID 1 stays this script. CrowdSec runs as a child so detection apply can
+# restart only the engine (REQ-IDS-017). Agent :8091 stays up across apply.
+crowdsec_pid=0
+stopping=0
+
+stop_crowdsec_child() {
+  if [ "$crowdsec_pid" -gt 0 ] && kill -0 "$crowdsec_pid" 2>/dev/null; then
+    kill -TERM "$crowdsec_pid" 2>/dev/null || true
+  fi
+}
+
+trap 'stopping=1; stop_crowdsec_child' TERM INT
+trap 'stop_crowdsec_child' USR1
+trap '' HUP
+
+while [ "$stopping" -eq 0 ]; do
+  echo "nsp: starting crowdsec via docker_start" >&2
+  /docker_start.sh &
+  crowdsec_pid=$!
+  wait "$crowdsec_pid" || true
+  crowdsec_pid=0
+  if [ "$stopping" -eq 0 ]; then
+    echo "nsp: crowdsec stopped — restarting in 1s" >&2
+    sleep 1
+  fi
+done
