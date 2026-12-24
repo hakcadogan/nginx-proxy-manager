@@ -3,6 +3,8 @@ import { NavLink, Navigate, Route, Routes, useLocation, useNavigate } from "reac
 import { useTranslation } from "react-i18next";
 import { api, User } from "./api";
 import HelpTip from "./components/HelpTip";
+import ToastHost from "./components/ToastHost";
+import TopbarPrefs from "./components/TopbarPrefs";
 import LoginPage from "./pages/LoginPage";
 import HostsPage from "./pages/HostsPage";
 import ConfigPage from "./pages/ConfigPage";
@@ -127,13 +129,19 @@ export default function App() {
   }
 
   if (loading) {
-    return <div className="shell muted">{t("loading")}</div>;
+    return (
+      <>
+        <div className="shell muted">{t("loading")}</div>
+        <ToastHost />
+      </>
+    );
   }
 
   const pageKey = titles[location.pathname] || "dashboard";
   const helpKey = pageHelp[location.pathname];
 
   return (
+    <>
     <Routes>
       <Route
         path="/login"
@@ -217,34 +225,7 @@ export default function App() {
                     </div>
                   </div>
                   <div className="topbar-actions">
-                    <select
-                      className="topbar-lang"
-                      value={i18n.language.startsWith("tr") ? "tr" : "en"}
-                      onChange={(e) => setLang(e.target.value)}
-                      aria-label={t("language")}
-                      title={t("language")}
-                    >
-                      <option value="tr">TR</option>
-                      <option value="en">EN</option>
-                    </select>
-                    <button
-                      type="button"
-                      className="icon-btn secondary"
-                      title={t("themeToggle")}
-                      aria-label={t("themeToggle")}
-                      onClick={() => onThemeChange(theme === "dark" ? "light" : "dark")}
-                    >
-                      {theme === "dark" ? (
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                          <circle cx="12" cy="12" r="4" />
-                          <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" />
-                        </svg>
-                      ) : (
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                          <path d="M21 14.5A8.5 8.5 0 1 1 9.5 3a7 7 0 0 0 11.5 11.5z" />
-                        </svg>
-                      )}
-                    </button>
+                    <TopbarPrefs theme={theme} onThemeChange={onThemeChange} onLangChange={setLang} />
                     <div className="topbar-user" title={user.email}>
                       <span className="topbar-avatar" aria-hidden="true">
                         {(user.email || user.role || "?").charAt(0).toUpperCase()}
@@ -291,5 +272,7 @@ export default function App() {
         }
       />
     </Routes>
+    <ToastHost />
+    </>
   );
 }

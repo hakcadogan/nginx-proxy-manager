@@ -2,7 +2,7 @@
 
 **Versiyon:** 1.1.0  
 **Durum:** Planlama (P07 firewall planlandı; uygulama onayı bekliyor)  
-**Son güncelleme:** 2026-12-11  
+**Son güncelleme:** 2026-12-24  
 **Toplam gereksinim:** 167
 
 Bu belge proje kapsamının **tek kaynağıdır**. Her gereksinimin benzersiz ID’si, aşaması, modülü, bağımlılığı, kabul kriteri ve doğrulama testi vardır. Hiçbir gereksinim plansız bırakılmaz.
@@ -162,7 +162,7 @@ Bu belge proje kapsamının **tek kaynağıdır**. Her gereksinimin benzersiz ID
 | REQ-IDS-001 | CrowdSec engine container | P05 | ids | REQ-OPS-001 | VERIFIED | Engine healthy, log okur | Healthcheck |
 | REQ-IDS-002 | Nginx log acquisition | P05 | ids | REQ-IDS-001, REQ-OBS-002 | VERIFIED | Access log parse edilir | Acquisition test |
 | REQ-IDS-003 | CrowdSec bouncer (nginx veya firewall) | P05 | ids | REQ-IDS-001 | VERIFIED | Kararlar uygulanır | Ban E2E |
-| REQ-IDS-004 | Otomatik IP engelleme | P05 | ids | REQ-IDS-003 | VERIFIED | Eşik aşımında ban | Simulation test |
+| REQ-IDS-004 | Otomatik IP engelleme | P05 | ids | REQ-IDS-003 | VERIFIED | Eşik aşımında ban; RFC1918 kaynaklar whitelist edilmez | Simulation test + lab probing ban |
 | REQ-IDS-005 | Manuel IP ban | P05 | ids | REQ-IDS-003, REQ-API-001 | VERIFIED | API/UI ile ban | API test |
 | REQ-IDS-006 | Allowlist | P05 | ids | REQ-IDS-003 | VERIFIED | Allowlisted IP engellenmez | Allowlist E2E |
 | REQ-IDS-007 | Denylist | P05 | ids | REQ-IDS-003 | VERIFIED | Denylist anında blok | Denylist E2E |
@@ -180,7 +180,7 @@ Bu belge proje kapsamının **tek kaynağıdır**. Her gereksinimin benzersiz ID
 | REQ-IDS-019 | IDS engelleme aktif/pasif | P05 | ids | REQ-IDS-003 | VERIFIED | Panelden active/passive; pasifte nginx deny yok | Unit + API |
 | REQ-IDS-020 | Host syslog/auth acquisition (SSH; opsiyonel FTP log) | P05 | ids | REQ-IDS-001, REQ-IDS-010 | IMPLEMENTED | `/host/var/log` RO mount; `syslog` acquis; `crowdsecurity/sshd`; kararlar mevcut bouncer yoluna | Compose + acquis smoke |
 
-**Teknik not (CrowdSec):** Bouncer, LAPI kararlarını **kontrol düzlemi sync → nginx `deny`** ile uygular (Lua bouncer yok). Log analizi (CrowdSec) ile aktif engelleme (nginx deny) ayrıdır. `ids_enforcement=passive` (REQ-IDS-019) iken kararlar DB/panelde kalır; conf’a allow/deny yazılmaz. Gerçek istemci IP yalnızca `trusted_proxies` + doğrulanmış header ile; istemci XFF spoof’una güvenilmez. Tespit eşikleri (REQ-IDS-017) allowlist edilmiş senaryo/profile YAML üretir; CrowdSec container içindeki agent Docker socket olmadan dosya yazar ve HUP gönderir. Host SSH/FTP (REQ-IDS-020): host `/var/log` read-only; Docker socket yok; klasik ağ port-scan NIDS değildir — auth fail / SSH brute senaryoları.
+**Teknik not (CrowdSec):** Bouncer, LAPI kararlarını **kontrol düzlemi sync → nginx `deny`** ile uygular (Lua bouncer yok). Log analizi (CrowdSec) ile aktif engelleme (nginx deny) ayrıdır. Hub varsayılanı RFC1918’i whitelist eder; NSP yalnızca loopback’i whitelist eder (Docker/WSL/LAN kaynakları banlanabilir). `ids_enforcement=passive` (REQ-IDS-019) iken kararlar DB/panelde kalır; conf’a allow/deny yazılmaz. Gerçek istemci IP yalnızca `trusted_proxies` + doğrulanmış header ile; istemci XFF spoof’una güvenilmez. Tespit eşikleri (REQ-IDS-017) allowlist edilmiş senaryo/profile YAML üretir; CrowdSec container içindeki agent Docker socket olmadan dosya yazar ve HUP gönderir. Host SSH/FTP (REQ-IDS-020): host `/var/log` read-only; Docker socket yok; klasik ağ port-scan NIDS değildir — auth fail / SSH brute senaryoları.
 
 ---
 
@@ -272,7 +272,7 @@ Bu belge proje kapsamının **tek kaynağıdır**. Her gereksinimin benzersiz ID
 | REQ-AUTH-004 | İzin matrisi endpoint bazlı | P01 | auth | REQ-AUTH-003 | VERIFIED | Matris dokümante + enforce | Table-driven test |
 | REQ-AUTH-005 | İlk admin bootstrap (güvenli) | P01 | auth | REQ-AUTH-001 | VERIFIED | Tek seferlik kurulum | Bootstrap E2E |
 | REQ-AUTH-006 | Parola politikası / kilitlenme | P06 | auth | REQ-AUTH-001 | VERIFIED | Brute-force kilidi | Abuse test |
-| REQ-AUTH-007 | MFA (TOTP) opsiyonel | P06 | auth | REQ-AUTH-002 | VERIFIED | MFA enforce edilebilir | MFA E2E |
+| REQ-AUTH-007 | MFA (TOTP) opsiyonel | P06 | auth | REQ-AUTH-002 | VERIFIED | MFA kurulu hesapta login MFA kodu ister; enroll QR + manuel anahtar | MFA E2E + login UI |
 | REQ-AUTH-008 | API token (scoped) operasyonel otomasyon | P06 | auth | REQ-AUTH-003 | VERIFIED | Scope sınırlı token | Token test |
 | REQ-AUTH-009 | CSRF koruması (cookie oturumda) | P01 | auth | REQ-AUTH-002 | VERIFIED | CSRF olmadan mutasyon reddedilir | Security test |
 | REQ-AUTH-010 | Firewall izinleri (yazma yalnız Admin) | P07 | auth | REQ-AUTH-003, REQ-AUTH-004 | IMPLEMENTED | Operator/Viewer yazamaz; okuma Admin | Authz test |
@@ -338,7 +338,7 @@ Bu belge proje kapsamının **tek kaynağıdır**. Her gereksinimin benzersiz ID
 | ID | Açıklama | Aşama | Modül | Bağımlılık | Durum | Kabul kriteri | Doğrulama testi |
 |----|----------|-------|-------|------------|-------|---------------|-----------------|
 | REQ-OBS-001 | Metrik endpoint (Prometheus format) | P06 | obs | REQ-API-001 | VERIFIED | Scrape başarılı | Prom tool test |
-| REQ-OBS-002 | Erişim logları toplama / görüntüleme | P01 | obs | REQ-PROXY-009 | IMPLEMENTED | Host volume `data/logs/*`; panel `/logs` liste+tail; audit sekmesi | Unit + API smoke |
+| REQ-OBS-002 | Erişim logları toplama / görüntüleme | P01 | obs | REQ-PROXY-009 | IMPLEMENTED | Host volume `data/logs/*`; panel `/logs` access/error grup+filtre, liste+tail; audit sekmesi | Unit + API smoke |
 | REQ-OBS-003 | Güvenlik olayları (WAF/IDS) birleşik görünüm | P05 | obs | REQ-WAF-009, REQ-IDS-009 | VERIFIED | Kaynak etiketli olaylar | API test |
 | REQ-OBS-004 | Yedekleme (DB + conf + certs meta) | P06 | obs | REQ-DATA-007 | VERIFIED | Backup artifact üretilir | Backup test |
 | REQ-OBS-005 | Geri yükleme | P06 | obs | REQ-OBS-004 | IMPLEMENTED | Settings restore + pg_dump runbook; full host rehydrate manuel | Restore E2E |

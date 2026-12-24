@@ -13,9 +13,9 @@ test.describe("P01 panel smoke", () => {
     await expect(page.getByRole("heading")).toBeVisible();
 
     // i18n (REQ-UI-002)
-    await page.getByLabel(/Dil|Language/i).selectOption("en");
+    await page.getByRole("button", { name: /Dil|Language/i }).click();
     await expect(page.getByRole("button", { name: /Sign in|Initial admin/i })).toBeVisible();
-    await page.getByLabel(/Dil|Language/i).selectOption("tr");
+    await page.getByRole("button", { name: /Dil|Language/i }).click();
 
     await page.getByLabel(/E-posta|Email/i).fill(adminEmail);
     await page.getByLabel(/Parola|Password/i).fill(adminPass);

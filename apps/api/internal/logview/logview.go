@@ -22,6 +22,7 @@ var (
 type FileInfo struct {
 	Path     string    `json:"path"`
 	Category string    `json:"category"`
+	Kind     string    `json:"kind"`
 	Name     string    `json:"name"`
 	Size     int64     `json:"size"`
 	ModTime  time.Time `json:"mod_time"`
@@ -39,6 +40,42 @@ func CategoryFromRel(rel string) string {
 		return "crowdsec"
 	default:
 		return "other"
+	}
+}
+
+// KindFromRel maps a log path to access / error / other (REQ-OBS-002).
+func KindFromRel(rel string) string {
+	rel = strings.ToLower(filepath.ToSlash(rel))
+	base := rel
+	if i := strings.LastIndex(rel, "/"); i >= 0 {
+		base = rel[i+1:]
+	}
+	switch {
+	case strings.Contains(rel, "/proxy_host_error/") || strings.HasPrefix(rel, "proxy_host_error/"):
+		return "error"
+	case base == "error.log" || strings.HasPrefix(base, "error.log."):
+		return "error"
+	case base == "fallback_error.log" || strings.HasPrefix(base, "fallback_error.log."):
+		return "error"
+	case strings.Contains(rel, "/proxy_host/") || strings.HasPrefix(rel, "proxy_host/"):
+		return "access"
+	case base == "fallback_access.log" || strings.HasPrefix(base, "fallback_access.log."):
+		return "access"
+	case strings.HasPrefix(base, "access.log"):
+		return "access"
+	default:
+		return "other"
+	}
+}
+
+func kindRank(kind string) int {
+	switch kind {
+	case "access":
+		return 0
+	case "error":
+		return 1
+	default:
+		return 2
 	}
 }
 
@@ -92,6 +129,7 @@ func List(root string) ([]FileInfo, error) {
 		out = append(out, FileInfo{
 			Path:     relSlash,
 			Category: CategoryFromRel(relSlash),
+			Kind:     KindFromRel(relSlash),
 			Name:     d.Name(),
 			Size:     info.Size(),
 			ModTime:  info.ModTime().UTC(),
@@ -102,6 +140,9 @@ func List(root string) ([]FileInfo, error) {
 		return nil, err
 	}
 	sort.Slice(out, func(i, j int) bool {
+		if out[i].Kind != out[j].Kind {
+			return kindRank(out[i].Kind) < kindRank(out[j].Kind)
+		}
 		if out[i].Category != out[j].Category {
 			return out[i].Category < out[j].Category
 		}
@@ -112,12 +153,13 @@ func List(root string) ([]FileInfo, error) {
 
 // TailResult is the last N lines of a log file (secrets redacted by caller).
 type TailResult struct {
-	Path     string    `json:"path"`
-	Category string    `json:"category"`
-	Size     int64     `json:"size"`
-	ModTime  time.Time `json:"mod_time"`
-	Lines    []string  `json:"lines"`
-	Truncated bool     `json:"truncated"`
+	Path      string    `json:"path"`
+	Category  string    `json:"category"`
+	Kind      string    `json:"kind"`
+	Size      int64     `json:"size"`
+	ModTime   time.Time `json:"mod_time"`
+	Lines     []string  `json:"lines"`
+	Truncated bool      `json:"truncated"`
 }
 
 const maxReadBytes = 2 << 20 // 2 MiB from end
@@ -154,6 +196,7 @@ func Tail(root, rel string, lines int) (TailResult, error) {
 	return TailResult{
 		Path:      cleanRel,
 		Category:  CategoryFromRel(cleanRel),
+		Kind:      KindFromRel(cleanRel),
 		Size:      st.Size(),
 		ModTime:   st.ModTime().UTC(),
 		Lines:     all,

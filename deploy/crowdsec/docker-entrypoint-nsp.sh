@@ -1,7 +1,24 @@
 #!/bin/bash
 set -euo pipefail
 
+apply_nsp_whitelist() {
+  # Hub crowdsecurity/whitelists drops RFC1918, so Docker/WSL/LAN clients never
+  # reach scenarios (REQ-IDS-004). Replace with loopback-only NSP parser.
+  if [ ! -f /opt/nsp/whitelists.yaml ]; then
+    return 0
+  fi
+  mkdir -p /etc/crowdsec/parsers/s02-enrich
+  rm -f /etc/crowdsec/parsers/s02-enrich/whitelists.yaml
+  cp /opt/nsp/whitelists.yaml /etc/crowdsec/parsers/s02-enrich/whitelists.yaml
+  # Hub install may restore the symlink target; keep that file loopback-only too.
+  hub=/etc/crowdsec/hub/parsers/s02-enrich/crowdsecurity/whitelists.yaml
+  if [ -f "$hub" ] || [ -L "$hub" ]; then
+    cp /opt/nsp/whitelists.yaml "$hub"
+  fi
+}
+
 apply_overrides() {
+  apply_nsp_whitelist
   if [ ! -d /nsp-overrides ]; then
     return 0
   fi
@@ -56,6 +73,7 @@ start_crowdsec_agent() {
   echo "nsp: crowdsec-agent not healthy yet (will keep respawning)" >&2
 }
 
+apply_nsp_whitelist
 start_crowdsec_agent
 
 # Re-apply overrides after hub/collections settle — do NOT HUP here.

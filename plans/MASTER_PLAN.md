@@ -66,6 +66,7 @@ P01 MVP ──► P02 SSL ──► P03 LB ──► P04 WAF ──► P05 IDS/I
 | RISK-22 | Firewall agent `0.0.0.0:8092` (container erişimi) | Token brute / yanlış expose | Token zorunlu; 8092 publish etme; install runbook uyarısı | P07 |
 | RISK-23 | FW apply forward/input drop Docker bridge’i keser | API↔DB 503 / stack unhealthy | nft `inet nsp` only; late forward policy accept; early `docker_publish` yalnız dış→köprü; rollback = delete table | P07 |
 | RISK-24 | Host `/var/log` RO mount + sshd collection hub 403 | SSH IDS idle / hub install fail | Dokümante; COLLECTIONS env; WSL’de auth.log yoksa idle OK | P05 |
+| RISK-26 | CrowdSec hub RFC1918 whitelist | Docker/WSL/LAN istemcileri hiç banlanmaz | NSP loopback-only whitelist; yönetim CIDR protected | P05 |
 | RISK-25 | Docker publish portları `input` politikasını bypass eder | 0.0.0.0 yayınları herkese açık kalır | nft `docker_publish` -200 + `DOCKER-USER` jump/ctorigdstport; status `docker_user_active`; agent reinstall+Apply | P07 |
 
 ## 5. Tanım: “bitti” (Definition of Done)
@@ -125,4 +126,8 @@ Kodlamaya geçiş: **kullanıcı onayı sonrası** ve yalnızca aktif aşama.
 | 2026-10-23 | REQ-WAF-007/UI-007: WAF sekmeli UI + CRS katalog listesi aktif/pasif (SecRuleRemoveById) |
 | 2026-10-23 | REQ-PROXY-022: varsayılan 403/404/429/5xx HTML error pages (`data/nginx/error_pages/`) |
 | 2026-12-11 | REQ-PROXY-022: HTTPS `default_server` + `/nsp-error/` `modsecurity off` (WAF/nginx 403 aynı HTML) |
+| 2026-12-24 | REQ-AUTH-007: login MFA yalnız kurulu hesapta; enroll QR; login düz zemin |
+| 2026-12-24 | REQ-OBS-002: `/logs` access/error gruplama + status/method/level filtre |
+| 2026-12-24 | REQ-WAF-009: WAF olay tablosunda uzun URI taşması giderildi |
+| 2026-12-24 | REQ-IDS-004: CrowdSec RFC1918 whitelist kaldırıldı; otomatik ban LAN/Docker kaynaklarında çalışır |
 | 2026-10-23 | REQ-LB-008: elle disable (`admin_disabled`) health probe ile geri açılmaz |

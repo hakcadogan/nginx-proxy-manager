@@ -1,10 +1,21 @@
 import { FormEvent, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api, User } from "../api";
+import TopbarPrefs from "../components/TopbarPrefs";
 import { getStoredTheme, setTheme, ThemeMode } from "../theme";
 
 export default function LoginPage({ onAuthed }: { onAuthed: (u: User) => void }) {
   const { t, i18n } = useTranslation();
+
+  function setLang(lng: string) {
+    void i18n.changeLanguage(lng);
+    localStorage.setItem("nsp_lang", lng);
+  }
+
+  function onThemeChange(mode: ThemeMode) {
+    setTheme(mode);
+    setThemeState(mode);
+  }
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [token, setToken] = useState("");
@@ -42,10 +53,11 @@ export default function LoginPage({ onAuthed }: { onAuthed: (u: User) => void })
       }
       const res = await api<{ user?: User; mfa_required?: boolean; pre_auth_token?: string }>(
         "/api/v1/auth/login",
-        { method: "POST", body: JSON.stringify({ email, password, totp: totp || undefined }) },
+        { method: "POST", body: JSON.stringify({ email, password }) },
       );
       if (res.mfa_required && res.pre_auth_token) {
         setPreAuth(res.pre_auth_token);
+        setTotp("");
         return;
       }
       if (res.user) onAuthed(res.user);
@@ -57,7 +69,16 @@ export default function LoginPage({ onAuthed }: { onAuthed: (u: User) => void })
   }
 
   return (
-    <div className="auth-wrap">
+    <div className="auth-shell">
+      <header className="topbar auth-topbar">
+        <div className="topbar-start">
+          <div className="brand">NSP</div>
+        </div>
+        <div className="topbar-actions">
+          <TopbarPrefs theme={theme} onThemeChange={onThemeChange} onLangChange={setLang} />
+        </div>
+      </header>
+      <div className="auth-wrap">
       <form className="panel auth-card stack" onSubmit={(e) => void onSubmit(e)}>
         <div>
           <div className="muted" style={{ fontSize: "0.8rem", fontWeight: 600, letterSpacing: "0.06em" }}>
@@ -94,53 +115,29 @@ export default function LoginPage({ onAuthed }: { onAuthed: (u: User) => void })
             </div>
           </>
         )}
-        {(preAuth || (!bootstrapRequired && totp !== undefined)) && (
+        {preAuth && (
           <div>
-            <label htmlFor="totp">{t("mfa")}</label>
+            <label htmlFor="totp">{t("mfaCode")}</label>
             <input
               id="totp"
               value={totp}
               onChange={(e) => setTotp(e.target.value)}
               inputMode="numeric"
               autoComplete="one-time-code"
-              placeholder={preAuth ? "000000" : t("optional")}
+              placeholder="000000"
+              required
+              autoFocus
             />
           </div>
         )}
-        <div className="row" style={{ justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
+        <div className="auth-actions">
           <button type="submit" disabled={busy}>
             {bootstrapRequired ? t("bootstrap") : t("login")}
           </button>
-          <div className="row" style={{ gap: 8 }}>
-            <select
-              value={i18n.language.startsWith("tr") ? "tr" : "en"}
-              onChange={(e) => {
-                void i18n.changeLanguage(e.target.value);
-                localStorage.setItem("nsp_lang", e.target.value);
-              }}
-              style={{ width: "auto" }}
-              aria-label={t("language")}
-            >
-              <option value="tr">TR</option>
-              <option value="en">EN</option>
-            </select>
-            <select
-              value={theme}
-              onChange={(e) => {
-                const mode = e.target.value as ThemeMode;
-                setTheme(mode);
-                setThemeState(mode);
-              }}
-              style={{ width: "auto" }}
-              aria-label={t("theme")}
-            >
-              <option value="light">{t("themeLight")}</option>
-              <option value="dark">{t("themeDark")}</option>
-            </select>
-          </div>
         </div>
         {error && <div className="error">{error}</div>}
       </form>
+      </div>
     </div>
   );
 }

@@ -35,6 +35,10 @@ Bu belge uygulama öncesi **sözleşme iskeletidir**. Kesin şemalar OpenAPI’d
 | POST | `/auth/refresh` | P01 | REQ-API-009 |
 | GET | `/auth/me` | P01 | REQ-AUTH-003 |
 | POST | `/auth/bootstrap` | P01 | REQ-AUTH-005 |
+| POST | `/auth/mfa/login` | P06 | REQ-AUTH-007 |
+| POST | `/auth/mfa/enroll` | P06 | REQ-AUTH-007 | `{ secret, otpauth_url, qr_png_b64 }` |
+| POST | `/auth/mfa/confirm` | P06 | REQ-AUTH-007 |
+| POST | `/auth/mfa/disable` | P06 | REQ-AUTH-007 |
 
 ## Proxy hosts
 
@@ -145,7 +149,7 @@ Host gövdesi (REQ-PROXY-013): `hsts_max_age` (0\|1–12 ay saniye değerleri), 
 | Method | Path | Aşama | REQ |
 |--------|------|-------|-----|
 | GET | `/audit-logs` | P01 | REQ-API-010 |
-| GET | `/logs` | P01 | REQ-OBS-002 | `data/logs` altındaki `*.log` / `*.log.N` listesi (`?category=`) |
+| GET | `/logs` | P01 | REQ-OBS-002 | `data/logs` altındaki `*.log` / `*.log.N` listesi (`?category=&kind=access\|error\|other`); her öğede `kind` |
 | GET | `/logs/tail` | P01 | REQ-OBS-002 | `?path=&lines=&q=` — son satırlar; secret redact; path traversal yok |
 | GET | `/logs/access` | P01 | REQ-OBS-002 | `/logs` ile aynı (legacy alias) |
 | GET | `/security-events` | P05 | REQ-OBS-003 |

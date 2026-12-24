@@ -130,6 +130,7 @@ Upstream değişiklikleri conf regenerate + reload gerektirir.
 ## 8. CrowdSec mimarisi
 
 - Engine: nginx access log acquisition (`REQ-IDS-002`) + host syslog/auth (`REQ-IDS-020`, `/host/var/log` RO).
+- Hub RFC1918 whitelist kapalı: Docker/WSL/LAN istemcileri senaryolara girer; yalnızca loopback whitelist. Yönetim ağları `ids_protected_cidrs` ile ban dışıdır.
 - Collections (varsayılan): `crowdsecurity/nginx`, `http-cve`, `sshd`.
 - Bouncer: kontrol düzlemi sync → nginx `deny` (Lua bouncer yok).
 - LAPI yalnızca bouncer + API (okuma/karar) erişimine açık.
@@ -154,7 +155,7 @@ Upstream değişiklikleri conf regenerate + reload gerektirir.
 ## 10. Gözlemlenebilirlik
 
 - API: structured JSON log + request_id.
-- Nginx: access/error; isteğe bağlı JSON log format.
+- Nginx: access/error; isteğe bağlı JSON log format. Panel `/logs` dosyaları `kind=access|error|other` ile gruplar.
 - Metrics: API `/metrics` + nginx exporter (P06).
 - Security events: WAF + CrowdSec birleşik sorgu API’si.
 

@@ -24,6 +24,12 @@ docker exec nsp-crowdsec-1 cscli collections list 2>/dev/null | tee /tmp/ids-col
   || docker exec nsp-crowdsec-1 ls /etc/crowdsec/collections/ 2>/dev/null | grep -qi nginx \
   || echo "collections still installing — acquis present"
 docker exec nsp-crowdsec-1 test -f /etc/crowdsec/acquis.yaml
+echo "== NSP whitelist is loopback-only (REQ-IDS-004) =="
+docker exec nsp-crowdsec-1 grep -q '127.0.0.1' /etc/crowdsec/parsers/s02-enrich/whitelists.yaml
+if docker exec nsp-crowdsec-1 grep -q '10.0.0.0/8' /etc/crowdsec/parsers/s02-enrich/whitelists.yaml; then
+  echo "RFC1918 still whitelisted — automatic bans will not fire for Docker/LAN clients"
+  exit 1
+fi
 
 curl -fsS "$BASE/api/v1/health" >/dev/null
 LOGIN=$(curl -sS -c "$CK" -b "$CK" -X POST "$BASE/api/v1/auth/login" \

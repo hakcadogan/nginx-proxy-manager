@@ -1,3 +1,6 @@
+import i18n from "./i18n";
+import { beginOp, endOp, flashToast, isMutatingMethod } from "./toast";
+
 export type User = { id: string; email: string; role: string; mfa_enabled?: boolean };
 
 function csrfToken(): string {
@@ -31,15 +34,28 @@ export async function api<T>(
     headers.set("Content-Type", "application/json");
   }
   const method = (opts.method || "GET").toUpperCase();
-  if (["POST", "PUT", "PATCH", "DELETE"].includes(method)) {
+  const mutating = isMutatingMethod(method);
+  if (mutating) {
     headers.set("X-CSRF-Token", csrfToken());
+    beginOp();
   }
-  const res = await fetch(path, { ...opts, headers, credentials: "include" });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    redirectToLoginIfNeeded(path, res.status);
-    const msg = data?.error?.message || res.statusText;
-    throw new Error(msg);
+  try {
+    const res = await fetch(path, { ...opts, headers, credentials: "include" });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      redirectToLoginIfNeeded(path, res.status);
+      const msg = data?.error?.message || res.statusText;
+      if (mutating) flashToast("err", msg || i18n.t("opFailed"));
+      throw new Error(msg);
+    }
+    if (mutating) flashToast("ok", i18n.t("opDone"));
+    return data as T;
+  } catch (err) {
+    if (mutating && err instanceof TypeError) {
+      flashToast("err", i18n.t("opFailed"));
+    }
+    throw err;
+  } finally {
+    if (mutating) endOp();
   }
-  return data as T;
 }

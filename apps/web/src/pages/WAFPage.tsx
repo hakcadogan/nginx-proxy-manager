@@ -1276,6 +1276,7 @@ export default function WAFPage() {
                 ))}
               </div>
               {(report.top_rules || []).length > 0 && (
+                <div className="table-wrap">
                 <table className="table" style={{ marginTop: 8 }}>
                   <thead>
                     <tr>
@@ -1308,19 +1309,21 @@ export default function WAFPage() {
                     ))}
                   </tbody>
                 </table>
+                </div>
               )}
             </div>
           )}
 
-          <table className="table">
+          <div className="table-wrap">
+          <table className="table waf-events-table">
             <thead>
               <tr>
-                <th>Rule</th>
-                <th>{t("domain")}</th>
-                <th>{t("clientIp")}</th>
-                <th>URI</th>
-                <th>{t("actions")}</th>
-                <th style={{ width: 44, textAlign: "right" }}>
+                <th className="col-rule">Rule</th>
+                <th className="col-domain">{t("domain")}</th>
+                <th className="col-ip">{t("clientIp")}</th>
+                <th className="col-uri">URI</th>
+                <th className="col-actions">{t("actions")}</th>
+                <th className="col-refresh" style={{ textAlign: "right" }}>
                   <button
                     type="button"
                     className={`icon-btn secondary${eventsRefreshing ? " is-spinning" : ""}`}
@@ -1355,34 +1358,35 @@ export default function WAFPage() {
               ) : (
                 events.map((ev) => (
                   <tr key={ev.id}>
-                    <td>
+                    <td className="col-rule">
                       <code>{ev.rule_id}</code>
-                      <div className="muted" style={{ fontSize: 12 }}>
-                        {ev.message.slice(0, 80)}
+                      <div className="muted waf-event-msg" title={ev.message}>
+                        {ev.message}
                       </div>
                     </td>
-                    <td>
-                      {ev.domain ? <code>{ev.domain}</code> : <span className="muted">—</span>}
+                    <td className="col-domain">
+                      {ev.domain ? <code title={ev.domain}>{ev.domain}</code> : <span className="muted">—</span>}
                     </td>
-                    <td>
+                    <td className="col-ip">
                       {ev.client_ip ? <code>{ev.client_ip}</code> : <span className="muted">—</span>}
                     </td>
-                    <td>
-                      <code>
+                    <td className="col-uri">
+                      <code className="waf-event-uri" title={`${ev.method} ${ev.uri}`.trim()}>
                         {ev.method} {ev.uri}
                       </code>
                     </td>
-                    <td>
+                    <td className="col-actions">
                       <button type="button" className="secondary" onClick={() => void suggest(ev.id)}>
                         {t("tune")}
                       </button>
                     </td>
-                    <td />
+                    <td className="col-refresh" />
                   </tr>
                 ))
               )}
             </tbody>
           </table>
+          </div>
         </section>
       )}
     </div>

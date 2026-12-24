@@ -16,6 +16,7 @@ export default function UsersPage({ currentUser }: Props) {
   const [error, setError] = useState("");
   const [ok, setOk] = useState("");
   const [mfaSecret, setMfaSecret] = useState("");
+  const [mfaQr, setMfaQr] = useState("");
   const [totp, setTotp] = useState("");
 
   const [editing, setEditing] = useState<UserRow | null>(null);
@@ -103,15 +104,34 @@ export default function UsersPage({ currentUser }: Props) {
   }
 
   async function enrollMfa() {
-    const d = await api<{ secret: string }>("/api/v1/auth/mfa/enroll", { method: "POST", body: "{}" });
-    setMfaSecret(d.secret);
+    setError("");
+    setOk("");
+    try {
+      const d = await api<{ secret: string; qr_png_b64?: string }>("/api/v1/auth/mfa/enroll", {
+        method: "POST",
+        body: "{}",
+      });
+      setMfaSecret(d.secret);
+      setMfaQr(d.qr_png_b64 || "");
+      setTotp("");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "error");
+    }
   }
 
   async function confirmMfa() {
-    await api("/api/v1/auth/mfa/confirm", { method: "POST", body: JSON.stringify({ totp }) });
-    setMfaSecret("");
-    setTotp("");
-    await load();
+    setError("");
+    setOk("");
+    try {
+      await api("/api/v1/auth/mfa/confirm", { method: "POST", body: JSON.stringify({ totp }) });
+      setMfaSecret("");
+      setMfaQr("");
+      setTotp("");
+      setOk(t("mfaEnabledOk"));
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "error");
+    }
   }
 
   return (
@@ -159,8 +179,22 @@ export default function UsersPage({ currentUser }: Props) {
           </button>
           {mfaSecret && (
             <>
+              <p className="muted">{t("mfaScanQr")}</p>
+              {mfaQr ? (
+                <img className="mfa-qr" alt={t("mfaQrAlt")} src={`data:image/png;base64,${mfaQr}`} />
+              ) : null}
+              <p className="muted">{t("mfaManualSecret")}</p>
               <code>{mfaSecret}</code>
-              <input value={totp} onChange={(e) => setTotp(e.target.value)} placeholder="TOTP" />
+              <label>
+                {t("mfaCode")}
+                <input
+                  value={totp}
+                  onChange={(e) => setTotp(e.target.value)}
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  placeholder="000000"
+                />
+              </label>
               <button type="button" onClick={() => void confirmMfa()}>
                 {t("mfaConfirm")}
               </button>

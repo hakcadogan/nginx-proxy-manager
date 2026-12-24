@@ -1,0 +1,10 @@
+# NSP edge proxy: evaluate RFC1918 / LAN clients (REQ-IDS-004).
+# Hub default whitelists all private IPv4; Docker/WSL/LAN sources then never ban.
+# Loopback stays trusted. Management nets belong in ids_protected_cidrs (REQ-IDS-014).
+name: crowdsecurity/whitelists
+description: "NSP whitelist — loopback only; private ranges are not auto-trusted"
+whitelist:
+  reason: "loopback"
+  ip:
+    - "127.0.0.1"
+    - "::1"

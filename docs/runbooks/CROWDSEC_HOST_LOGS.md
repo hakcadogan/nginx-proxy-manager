@@ -33,6 +33,10 @@ docker compose exec crowdsec cscli metrics
 
 WSL’de çoğu zaman `/var/log/auth.log` yoktur veya sshd Windows tarafındadır — senaryolar idle kalır (zararsız). Gerçek Linux host’ta OpenSSH `auth.log`/`secure` doldurur.
 
+## Whitelist
+
+CrowdSec hub `crowdsecurity/whitelists` RFC1918 (`10/8`, `172.16/12`, `192.168/16`) trafiğini yok sayar. NSP kenar proxy’de istemci IP’si sıkça Docker/WSL/LAN olur; bu yüzden imaj/entrypoint loopback dışında otomatik whitelist uygulamaz. Yönetim IP’lerini ban dışı tutmak için panel **korumalı CIDR** (`REQ-IDS-014`) kullanın.
+
 ## Güvenlik
 
 - Mount **read-only**; Docker socket yok.

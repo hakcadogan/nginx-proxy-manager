@@ -27,17 +27,30 @@ func TestListAndTail(t *testing.T) {
 	if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
 		t.Fatal(err)
 	}
+	errDir := filepath.Join(root, "nginx", "proxy_host_error")
+	if err := os.MkdirAll(errDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(errDir, "example.com.log"), []byte("2026/12/24 12:00:00 [error] 1#1: *1 [client 1.1.1.1] boom\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	_ = os.WriteFile(filepath.Join(root, "ignore.txt"), []byte("x"), 0o644)
 
 	files, err := List(root)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(files) != 1 || files[0].Path != "nginx/proxy_host/example.com.log" {
+	if len(files) != 2 || files[0].Path != "nginx/proxy_host/example.com.log" {
 		t.Fatalf("%+v", files)
+	}
+	if files[1].Kind != "error" {
+		t.Fatalf("%+v", files[1])
 	}
 	if files[0].Category != "nginx" {
 		t.Fatal(files[0].Category)
+	}
+	if files[0].Kind != "access" {
+		t.Fatal(files[0].Kind)
 	}
 
 	tr, err := Tail(root, "nginx/proxy_host/example.com.log", 10)
@@ -58,5 +71,29 @@ func TestFilterLines(t *testing.T) {
 	out := FilterLines(in, "get")
 	if len(out) != 2 {
 		t.Fatal(out)
+	}
+}
+
+func TestKindFromRel(t *testing.T) {
+	cases := map[string]string{
+		"nginx/proxy_host/behice_local.log":           "access",
+		"nginx/proxy_host/behice_local.ssl.log":       "access",
+		"nginx/proxy_host/behice_local.log.1":         "access",
+		"nginx/fallback_access.log":                   "access",
+		"nginx/fallback_access.log.2":                 "access",
+		"nginx/proxy_host_error/behice_local.log":     "error",
+		"nginx/proxy_host_error/behice_local.ssl.log": "error",
+		"nginx/error.log":                             "error",
+		"nginx/error.log.1":                           "error",
+		"nginx/fallback_error.log":                    "error",
+		"nginx/modsec_audit.log":                      "other",
+		"nginx/modsec_debug.log":                      "other",
+		"api/app.log":                                 "other",
+		"crowdsec/crowdsec.log":                       "other",
+	}
+	for rel, want := range cases {
+		if got := KindFromRel(rel); got != want {
+			t.Fatalf("%s: got %s want %s", rel, got, want)
+		}
 	}
 }

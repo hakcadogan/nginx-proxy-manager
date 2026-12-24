@@ -11,6 +11,7 @@ FROM ${CS_IMAGE}
 USER root
 COPY --from=agentbuild /out/crowdsec-agent /usr/local/bin/crowdsec-agent
 COPY deploy/crowdsec/docker-entrypoint-nsp.sh /docker-entrypoint-nsp.sh
+COPY deploy/crowdsec/whitelists.yaml /opt/nsp/whitelists.yaml
 RUN chmod +x /docker-entrypoint-nsp.sh /usr/local/bin/crowdsec-agent
 EXPOSE 8080 8091
 ENTRYPOINT ["/docker-entrypoint-nsp.sh"]

@@ -110,6 +110,8 @@ function parsePolicyCSV(text: string): string[] {
 export default function IDSPage() {
   const { t } = useTranslation();
   const [tab, setTab] = useState<Tab>("policies");
+  const [policyKind, setPolicyKind] = useState<PolicyKind>("ban");
+  const [kindTotals, setKindTotals] = useState<Record<PolicyKind, number>>({ ban: 0, allow: 0, deny: 0 });
   const [buckets, setBuckets] = useState(emptyBuckets);
   const [history, setHistory] = useState<HistoryRow[]>([]);
   const [events, setEvents] = useState<SecEvent[]>([]);
@@ -129,7 +131,7 @@ export default function IDSPage() {
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
   const [busy, setBusy] = useState(false);
 
-  const totalPolicies = buckets.ban.total + buckets.allow.total + buckets.deny.total;
+  const totalPolicies = kindTotals.ban + kindTotals.allow + kindTotals.deny;
 
   const fetchKind = useCallback(async (kind: PolicyKind, page: number, q: string) => {
     const params = new URLSearchParams({
@@ -149,34 +151,54 @@ export default function IDSPage() {
     }>(`/api/v1/ids/decisions?${params}`);
   }, []);
 
-  const loadDecisions = useCallback(
-    async (q = ipQuery, pages?: Partial<Record<PolicyKind, number>>) => {
-      const pageMap: Record<PolicyKind, number> = {
-        ban: pages?.ban ?? buckets.ban.page,
-        allow: pages?.allow ?? buckets.allow.page,
-        deny: pages?.deny ?? buckets.deny.page,
-      };
-      const results = await Promise.all(POLICY_KINDS.map((k) => fetchKind(k, pageMap[k], q)));
-      const next = emptyBuckets();
-      POLICY_KINDS.forEach((k, i) => {
-        const data = results[i];
-        next[k] = {
+  const applyMeta = useCallback((meta: {
+    lapi_ok: boolean;
+    enforcement?: string;
+    real_ip_warning?: boolean;
+    protected_cidrs?: string;
+  }) => {
+    setLapiOK(!!meta.lapi_ok);
+    setRealIPWarn(!!meta.real_ip_warning);
+    if (meta.enforcement === "passive" || meta.enforcement === "active") {
+      setEnforcement(meta.enforcement);
+    }
+    if (meta.protected_cidrs) setProtectedCIDRs(meta.protected_cidrs);
+  }, []);
+
+  const loadKind = useCallback(
+    async (kind: PolicyKind, page: number, q: string) => {
+      const data = await fetchKind(kind, page, q);
+      setBuckets((prev) => ({
+        ...prev,
+        [kind]: {
           items: data.items || [],
           total: data.total ?? (data.items || []).length,
-          page: data.page || pageMap[k],
-        };
-      });
-      setBuckets(next);
-      const meta = results[0];
-      setLapiOK(!!meta.lapi_ok);
-      setRealIPWarn(!!meta.real_ip_warning);
-      if (meta.enforcement === "passive" || meta.enforcement === "active") {
-        setEnforcement(meta.enforcement);
-      }
-      if (meta.protected_cidrs) setProtectedCIDRs(meta.protected_cidrs);
+          page: data.page || page,
+        },
+      }));
+      applyMeta(data);
       setSelected(new Set());
+      return data;
     },
-    [buckets.ban.page, buckets.allow.page, buckets.deny.page, fetchKind, ipQuery],
+    [applyMeta, fetchKind],
+  );
+
+  const refreshKindTotals = useCallback(async () => {
+    const results = await Promise.all(POLICY_KINDS.map((k) => fetchKind(k, 1, "")));
+    const next = { ban: 0, allow: 0, deny: 0 };
+    POLICY_KINDS.forEach((k, i) => {
+      next[k] = results[i].total ?? (results[i].items || []).length;
+    });
+    setKindTotals(next);
+    applyMeta(results[0]);
+  }, [applyMeta, fetchKind]);
+
+  const loadDecisions = useCallback(
+    async (q = ipQuery, pages?: Partial<Record<PolicyKind, number>>) => {
+      const page = pages?.[policyKind] ?? buckets[policyKind].page;
+      await Promise.all([loadKind(policyKind, page, q), refreshKindTotals()]);
+    },
+    [buckets, ipQuery, loadKind, policyKind, refreshKindTotals],
   );
 
   async function setEnforcementMode(mode: "active" | "passive") {
@@ -228,7 +250,7 @@ export default function IDSPage() {
   }
 
   useEffect(() => {
-    loadDecisions("", { ban: 1, allow: 1, deny: 1 }).catch((e) => setError(String(e.message || e)));
+    Promise.all([loadKind("ban", 1, ""), refreshKindTotals()]).catch((e) => setError(String(e.message || e)));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -238,16 +260,16 @@ export default function IDSPage() {
     if (tab === "detection") loadDetection().catch((e) => setError(String(e.message || e)));
   }, [tab]);
 
-  // Debounced server search for policies
+  // Debounced server search for the active policy list
   useEffect(() => {
     if (tab !== "policies") return;
     const tmr = window.setTimeout(() => {
       setIpQuery(searchInput);
-      loadDecisions(searchInput, { ban: 1, allow: 1, deny: 1 }).catch((e) => setError(String(e.message || e)));
+      loadKind(policyKind, 1, searchInput).catch((e) => setError(String(e.message || e)));
     }, 300);
     return () => window.clearTimeout(tmr);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [searchInput, tab]);
+  }, [searchInput, tab, policyKind]);
 
   const filteredHistory = useMemo(
     () =>
@@ -288,7 +310,8 @@ export default function IDSPage() {
       });
       setForm((f) => ({ ...f, ip: "", reason: "" }));
       setOk(t("savedOk"));
-      await loadDecisions(ipQuery, { ...{ ban: buckets.ban.page, allow: buckets.allow.page, deny: buckets.deny.page }, [form.kind]: 1 });
+      setPolicyKind(form.kind);
+      await Promise.all([loadKind(form.kind, 1, ipQuery), refreshKindTotals()]);
     } catch (err) {
       setError(err instanceof Error ? err.message : "error");
     }
@@ -328,7 +351,8 @@ export default function IDSPage() {
       if (errN > 0 && res.errors) {
         setError(res.errors.slice(0, 5).join("; "));
       }
-      await loadDecisions(ipQuery, { ban: 1, allow: 1, deny: 1 });
+      setPolicyKind(form.kind);
+      await Promise.all([loadKind(form.kind, 1, ipQuery), refreshKindTotals()]);
     } catch (err) {
       setError(err instanceof Error ? err.message : "error");
     } finally {
@@ -359,6 +383,7 @@ export default function IDSPage() {
           total: Math.max(0, prev[kind].total - 1),
         },
       }));
+      setKindTotals((prev) => ({ ...prev, [kind]: Math.max(0, prev[kind] - 1) }));
       setSelected((prev) => {
         const next = new Set(prev);
         next.delete(p.id);
@@ -420,17 +445,18 @@ export default function IDSPage() {
     const next = Math.min(pageCount, Math.max(1, p));
     setBusy(true);
     try {
-      await loadDecisions(ipQuery, {
-        ban: buckets.ban.page,
-        allow: buckets.allow.page,
-        deny: buckets.deny.page,
-        [kind]: next,
-      });
+      await loadKind(kind, next, ipQuery);
     } catch (err) {
       setError(err instanceof Error ? err.message : "error");
     } finally {
       setBusy(false);
     }
+  }
+
+  function switchPolicyKind(kind: PolicyKind) {
+    setPolicyKind(kind);
+    setForm((f) => ({ ...f, kind }));
+    setSelected(new Set());
   }
 
   async function saveProtected(e: FormEvent) {
@@ -493,7 +519,7 @@ export default function IDSPage() {
         <span className="muted">
           LAPI: {lapiOK ? "✓" : "—"} · {t("bouncerType")} · GeoIP: {t("geoipDeferred")}
           {tab === "policies"
-            ? ` · ${totalPolicies} ${t("idsTotalPolicies")} (ban ${buckets.ban.total} · allow ${buckets.allow.total} · deny ${buckets.deny.total})`
+            ? ` · ${totalPolicies} ${t("idsTotalPolicies")} (ban ${kindTotals.ban} · allow ${kindTotals.allow} · deny ${kindTotals.deny})`
             : ""}
         </span>
         <div className="row" style={{ gap: 6, alignItems: "center" }} title={t("idsEnforcementHint")}>
@@ -526,7 +552,7 @@ export default function IDSPage() {
       {error && <p className="error">{error}</p>}
       {ok && <p className="ok">{ok}</p>}
 
-      {showSearch && (
+      {showSearch && tab !== "policies" && (
         <div className="toolbar">
           <input
             className="search"
@@ -536,11 +562,6 @@ export default function IDSPage() {
             placeholder={t("searchIdsIp")}
             aria-label={t("searchIdsIp")}
           />
-          {tab === "policies" && selected.size > 0 && (
-            <button type="button" className="danger" disabled={busy} onClick={() => void removeSelected()}>
-              {t("bulkRemove")} ({selected.size})
-            </button>
-          )}
         </div>
       )}
 
@@ -614,7 +635,40 @@ export default function IDSPage() {
             </div>
           </section>
 
-          {POLICY_KINDS.map((kind) => {
+          <div className="ids-list-toolbar">
+            <div className="row" style={{ gap: 8, flexWrap: "wrap" }} role="tablist" aria-label={t("idsTab_policies")}>
+              {POLICY_KINDS.map((kind) => (
+                <button
+                  key={kind}
+                  type="button"
+                  role="tab"
+                  aria-selected={policyKind === kind}
+                  className={policyKind === kind ? undefined : "secondary"}
+                  onClick={() => switchPolicyKind(kind)}
+                >
+                  {t(`idsPolicyTable_${kind}`)} ({kindTotals[kind]})
+                </button>
+              ))}
+            </div>
+            <div className="ids-list-search">
+              <input
+                className="search"
+                type="search"
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)}
+                placeholder={t(`searchIds_${policyKind}`)}
+                aria-label={t(`searchIds_${policyKind}`)}
+              />
+              {selected.size > 0 && (
+                <button type="button" className="danger" disabled={busy} onClick={() => void removeSelected()}>
+                  {t("bulkRemove")} ({selected.size})
+                </button>
+              )}
+            </div>
+          </div>
+
+          {(() => {
+            const kind = policyKind;
             const bucket = buckets[kind];
             const pageCount = Math.max(1, Math.ceil(bucket.total / PER_PAGE));
             const allSelected = bucket.items.length > 0 && bucket.items.every((p) => selected.has(p.id));
@@ -710,7 +764,7 @@ export default function IDSPage() {
                 )}
               </section>
             );
-          })}
+          })()}
         </div>
       )}
 

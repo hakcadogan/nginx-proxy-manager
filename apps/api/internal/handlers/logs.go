@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"os"
 	"strconv"
+	"strings"
 
 	"github.com/nginx-proxy-waf/api/internal/config"
 	"github.com/nginx-proxy-waf/api/internal/db"
@@ -58,12 +59,20 @@ func (h *LogsHandler) ListFiles(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	cat := r.URL.Query().Get("category")
-	if cat != "" {
+	kind := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("kind")))
+	if kind != "access" && kind != "error" && kind != "other" {
+		kind = ""
+	}
+	if cat != "" || kind != "" {
 		filtered := files[:0]
 		for _, f := range files {
-			if f.Category == cat {
-				filtered = append(filtered, f)
+			if cat != "" && f.Category != cat {
+				continue
 			}
+			if kind != "" && f.Kind != kind {
+				continue
+			}
+			filtered = append(filtered, f)
 		}
 		files = filtered
 	}

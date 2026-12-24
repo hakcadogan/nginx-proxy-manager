@@ -32,6 +32,8 @@
 
 **Fail modu (RISK-07):** Varsayılan **fail-closed** — LAPI erişilemezse son bilinen kararlar DB’de kalır ve conf’tan silinmez. `IDS_FAIL_OPEN=true` ile LAPI hatasında yalnızca manuel politikalar uygulanır (dokümante lab seçeneği).
 
+**Whitelist:** Hub RFC1918 whitelist NSP’de kullanılmaz (yalnızca loopback). Aksi halde Docker/WSL/LAN kaynaklı taramalar hiç ban üretmez. Yönetim ağları `ids_protected_cidrs`.
+
 ## 4. WAF ile ilişki
 
 - WAF (ModSec) request payload imzaları; CrowdSec davranış/tekrarlayan kötüye kullanım.
