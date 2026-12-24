@@ -27,6 +27,8 @@ apps/firewall-agent/bin/
 # Runtime data (NPM-style bind mounts at repo root data/)
 data/**
 !data/README.md
+# Stale copy if compose was once run with paths under deploy/; live mounts are ../data
+deploy/data/
 *.log
 deploy/nginx/generated/
 deploy/nginx/staging/

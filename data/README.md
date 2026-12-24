@@ -2,6 +2,7 @@
 
 Host bind-mounts live under repo-root `data/` (gitignored except this README).
 Compose (`deploy/docker-compose.yml`) mounts them as `../data/...`.
+`deploy/data/` canlı veri değildir; oluşursa gitignore edilir, commit edilmez.
 
 ```
 data/
