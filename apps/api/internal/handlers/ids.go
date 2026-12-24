@@ -234,6 +234,8 @@ func (h *IDSHandler) deleteOne(r *http.Request, id uuid.UUID) error {
 	if err := h.Store.DeleteIPPolicy(r.Context(), id); err != nil {
 		return err
 	}
+	// Aynı IP için kalan karar satırları da kalksın; liste tek satır gösterir.
+	_ = h.Store.DeleteIPPoliciesByKindIP(r.Context(), existing.Kind, existing.IPCIDR)
 	// CrowdSec sync would re-insert within seconds — suppress until LAPI decision expires/gone.
 	if existing.Source == "crowdsec" {
 		_ = h.Store.SuppressIPPolicy(r.Context(), existing.IPCIDR, existing.ExternalID, "panel-delete")

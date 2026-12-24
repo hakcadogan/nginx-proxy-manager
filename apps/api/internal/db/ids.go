@@ -85,6 +85,11 @@ func (s *Store) GetIPPolicy(ctx context.Context, id uuid.UUID) (models.IPPolicy,
 }
 
 func (s *Store) CreateIPPolicy(ctx context.Context, p models.IPPolicy) (models.IPPolicy, error) {
+	// Süresi dolmuş aynı IP satırı unique index'i kilitlemesin.
+	_, _ = s.Pool.Exec(ctx, `
+		DELETE FROM ip_policies
+		WHERE kind=$1 AND lower(ip_cidr)=lower($2)
+		  AND expires_at IS NOT NULL AND expires_at <= now()`, p.Kind, p.IPCIDR)
 	err := s.Pool.QueryRow(ctx, `
 		INSERT INTO ip_policies (kind, ip_cidr, reason, source, external_id, expires_at, created_by)
 		VALUES ($1,$2,$3,$4,$5,$6,$7)
@@ -107,6 +112,13 @@ func (s *Store) DeleteIPPolicy(ctx context.Context, id uuid.UUID) error {
 
 func (s *Store) DeleteIPPolicyByExternalID(ctx context.Context, externalID string) error {
 	_, err := s.Pool.Exec(ctx, `DELETE FROM ip_policies WHERE external_id=$1`, externalID)
+	return err
+}
+
+// DeleteIPPoliciesByKindIP removes every row for the same list and address.
+func (s *Store) DeleteIPPoliciesByKindIP(ctx context.Context, kind, ip string) error {
+	_, err := s.Pool.Exec(ctx, `
+		DELETE FROM ip_policies WHERE kind=$1 AND lower(ip_cidr)=lower($2)`, kind, ip)
 	return err
 }
 
@@ -141,7 +153,20 @@ func (s *Store) ClearSuppressionsNotIn(ctx context.Context, keepExternalIDs []st
 	return err
 }
 
-// UpsertCrowdSecDecision inserts or refreshes a crowdsec-sourced ban/deny.
+// ClearSuppressionsNotInIPs keeps a panel unban while CrowdSec still has any decision for that IP.
+func (s *Store) ClearSuppressionsNotInIPs(ctx context.Context, keepIPs []string) error {
+	if len(keepIPs) == 0 {
+		_, err := s.Pool.Exec(ctx, `DELETE FROM ip_policy_suppressions`)
+		return err
+	}
+	_, err := s.Pool.Exec(ctx, `
+		DELETE FROM ip_policy_suppressions
+		WHERE NOT (lower(ip_cidr) = ANY($1))`, keepIPs)
+	return err
+}
+
+// UpsertCrowdSecDecision inserts or refreshes one ban row per IP (REQ-IDS-009).
+// CrowdSec may emit several decisions for the same IP; the panel lists the IP once.
 // Protected CIDRs and panel-suppressed IPs are skipped (REQ-IDS-014, REQ-IDS-008).
 func (s *Store) UpsertCrowdSecDecision(ctx context.Context, externalID, ip, reason string, expires *time.Time) error {
 	protected, _ := s.GetSetting(ctx, "ids_protected_cidrs")
@@ -151,14 +176,29 @@ func (s *Store) UpsertCrowdSecDecision(ctx context.Context, externalID, ip, reas
 	if ok, _ := s.IsIPPolicySuppressed(ctx, ip, externalID); ok {
 		return nil
 	}
-	tag, err := s.Pool.Exec(ctx, `
-		UPDATE ip_policies SET ip_cidr=$1, reason=$2, expires_at=$3, updated_at=now()
-		WHERE external_id=$4 AND source='crowdsec'`, ip, reason, expires, externalID)
-	if err != nil {
+	_, _ = s.Pool.Exec(ctx, `
+		DELETE FROM ip_policies
+		WHERE kind='ban' AND lower(ip_cidr)=lower($1)
+		  AND expires_at IS NOT NULL AND expires_at <= now()`, ip)
+
+	var existingID uuid.UUID
+	var existingSource string
+	err := s.Pool.QueryRow(ctx, `
+		SELECT id, source FROM ip_policies
+		WHERE kind='ban' AND lower(ip_cidr)=lower($1)
+		LIMIT 1`, ip).Scan(&existingID, &existingSource)
+	if err == nil {
+		if existingSource != "crowdsec" {
+			return nil // manual ban already covers this IP
+		}
+		_, err = s.Pool.Exec(ctx, `
+			UPDATE ip_policies
+			SET ip_cidr=$1, reason=$2, expires_at=$3, external_id=$4, updated_at=now()
+			WHERE id=$5 AND source='crowdsec'`, ip, reason, expires, externalID, existingID)
 		return err
 	}
-	if tag.RowsAffected() > 0 {
-		return nil
+	if !errors.Is(err, pgx.ErrNoRows) {
+		return err
 	}
 	_, err = s.Pool.Exec(ctx, `
 		INSERT INTO ip_policies (kind, ip_cidr, reason, source, external_id, expires_at)
@@ -238,7 +278,7 @@ func (s *Store) DeleteCrowdSecPoliciesNotIn(ctx context.Context, keepExternalIDs
 		if err != nil {
 			return err
 		}
-		return s.ClearSuppressionsNotIn(ctx, nil)
+		return s.ClearSuppressionsNotInIPs(ctx, nil)
 	}
 	_, err = s.Pool.Exec(ctx, `
 		DELETE FROM ip_policies WHERE source='crowdsec' AND NOT (external_id = ANY($1))`, keepExternalIDs)
@@ -246,6 +286,50 @@ func (s *Store) DeleteCrowdSecPoliciesNotIn(ctx context.Context, keepExternalIDs
 		return err
 	}
 	return s.ClearSuppressionsNotIn(ctx, keepExternalIDs)
+}
+
+// DeleteCrowdSecPoliciesNotInIPs drops crowdsec bans whose IP is no longer decided.
+func (s *Store) DeleteCrowdSecPoliciesNotInIPs(ctx context.Context, keepIPs []string) error {
+	var rows pgx.Rows
+	var err error
+	if len(keepIPs) == 0 {
+		rows, err = s.Pool.Query(ctx, `SELECT id, kind, ip_cidr, reason, source FROM ip_policies WHERE source='crowdsec'`)
+	} else {
+		rows, err = s.Pool.Query(ctx, `
+			SELECT id, kind, ip_cidr, reason, source FROM ip_policies
+			WHERE source='crowdsec' AND NOT (lower(ip_cidr) = ANY($1))`, keepIPs)
+	}
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id uuid.UUID
+		var kind, ip, reason, source string
+		if err := rows.Scan(&id, &kind, &ip, &reason, &source); err != nil {
+			return err
+		}
+		pid := id
+		_ = s.InsertIPPolicyHistory(ctx, models.IPPolicyHistory{
+			PolicyID: &pid, Action: "delete", Kind: kind, IPCIDR: ip, Reason: reason, Source: source,
+		})
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	if len(keepIPs) == 0 {
+		_, err = s.Pool.Exec(ctx, `DELETE FROM ip_policies WHERE source='crowdsec'`)
+		if err != nil {
+			return err
+		}
+		return s.ClearSuppressionsNotInIPs(ctx, nil)
+	}
+	_, err = s.Pool.Exec(ctx, `
+		DELETE FROM ip_policies WHERE source='crowdsec' AND NOT (lower(ip_cidr) = ANY($1))`, keepIPs)
+	if err != nil {
+		return err
+	}
+	return s.ClearSuppressionsNotInIPs(ctx, keepIPs)
 }
 
 func (s *Store) InsertIPPolicyHistory(ctx context.Context, h models.IPPolicyHistory) error {
