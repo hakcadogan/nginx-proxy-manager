@@ -2,6 +2,7 @@ import { FormEvent, useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api } from "../api";
 import HelpTip from "../components/HelpTip";
+import RowActions from "../components/RowActions";
 
 /** Member status poll interval (REQ-UI-006 / REQ-LB-012). 5s is responsive vs typical HC ≥10s. */
 const MEMBERS_POLL_MS = 5000;
@@ -633,14 +634,12 @@ export default function LBPage() {
                       </span>
                     </td>
                     <td>
-                      <div className="row" style={{ gap: "0.35rem", flexWrap: "wrap" }}>
-                        <button type="button" className="secondary" onClick={() => startEdit(u)}>
-                          {t("edit")}
-                        </button>
-                        <button type="button" className="danger" onClick={() => void removeUpstream(u)}>
-                          {t("delete")}
-                        </button>
-                      </div>
+                      <RowActions
+                        editLabel={t("edit")}
+                        deleteLabel={t("delete")}
+                        onEdit={() => startEdit(u)}
+                        onDelete={() => void removeUpstream(u)}
+                      />
                     </td>
                   </tr>
                 );
@@ -670,8 +669,17 @@ export default function LBPage() {
                   </svg>
                 </button>
                 {!editingPool && (
-                  <button type="button" className="secondary" onClick={() => startEdit(current)}>
-                    {t("editPool")}
+                  <button
+                    type="button"
+                    className="icon-btn secondary"
+                    title={t("editPool")}
+                    aria-label={t("editPool")}
+                    onClick={() => startEdit(current)}
+                  >
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M12 20h9" />
+                      <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
+                    </svg>
                   </button>
                 )}
               </div>

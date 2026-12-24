@@ -124,6 +124,13 @@ const resources = {
       policySource: "Kaynak",
       addPolicy: "Politika ekle",
       dashboard: "Özet",
+      dashHostsHint: "Aktif / toplam host",
+      dashPoolsHint: "Tanımlı pool",
+      dashMembersHint: "Ayakta / düşük üye",
+      dashCertsHint: "Kayıtlı sertifika",
+      dashHealth: "Üye sağlığı",
+      dashMembersOk: "Tüm üyeler ayakta",
+      dashMembersDown: "{{count}} üye düşük",
       users: "Kullanıcılar",
       createUser: "Kullanıcı oluştur",
       role: "Rol",
@@ -520,7 +527,7 @@ const resources = {
       openMenu: "Menüyü aç",
       closeMenu: "Menüyü kapat",
       helpDashboard:
-        "Sistem özeti: host, sertifika, WAF/IDS durumu. Operasyonel sağlık için ilk bakış.",
+        "Sistem özeti: host, yük dengeleme ve sertifika sayıları. Kartlar ilgili ekrana gider.",
       helpHosts:
         "Ters proxy host’ları: domain → upstream/pool, SSL, WAF, log ve gelişmiş seçenekler. Kayıt sonrası conf otomatik uygulanabilir.",
       helpLB:
@@ -675,7 +682,7 @@ const resources = {
         "Gerçek istemci IP (real_ip). Trusted proxy listesi olmadan X-Forwarded-For spoof edilebilir; rate/IDS yanlış IP görür.",
       helpLogRotation:
         "data/logs altındaki *.log dosyaları boyut aşıldığında döndürülür; nginx reopen FD’leri yeniler.",
-      helpVersions: "Uygulanmış conf sürümleri ve checksum. Geri alma last-good conf’a döner.",
+      helpVersions: "Son 30 uygulanmış conf sürümü ve checksum. Geri alma last-good conf’a döner.",
       helpModsecGlobal:
         "Global ModSecurity ayarları (audit/debug/body limit). SecRuleEngine WAF motor modundan gelir; burada değil.",
       helpCustomRules:
@@ -832,6 +839,13 @@ const resources = {
       policySource: "Source",
       addPolicy: "Add policy",
       dashboard: "Dashboard",
+      dashHostsHint: "Enabled / total hosts",
+      dashPoolsHint: "Defined pools",
+      dashMembersHint: "Up / down members",
+      dashCertsHint: "Stored certificates",
+      dashHealth: "Member health",
+      dashMembersOk: "All members up",
+      dashMembersDown: "{{count}} members down",
       users: "Users",
       createUser: "Create user",
       role: "Role",
@@ -1228,7 +1242,7 @@ const resources = {
       openMenu: "Open menu",
       closeMenu: "Close menu",
       helpDashboard:
-        "System overview: hosts, certificates, WAF/IDS health. First glance for operational status.",
+        "System overview: hosts, load balancing, and certificate counts. Cards open the related screen.",
       helpHosts:
         "Reverse-proxy hosts: domain → upstream/pool, SSL, WAF, logs, advanced options. Apply may run after save.",
       helpLB:
@@ -1382,7 +1396,7 @@ const resources = {
         "Real client IP (real_ip). Without a trusted-proxy list, X-Forwarded-For can be spoofed; rate/IDS see the wrong IP.",
       helpLogRotation:
         "Rotates oversized *.log under data/logs; nginx reopen refreshes file descriptors.",
-      helpVersions: "Applied config versions and checksums. Rollback restores last-good config.",
+      helpVersions: "Latest 30 applied config versions and checksums. Rollback restores last-good config.",
       helpModsecGlobal:
         "Global ModSecurity settings (audit/debug/body limit). SecRuleEngine comes from WAF engine mode, not this form.",
       helpCustomRules:

@@ -2,6 +2,7 @@ import { FormEvent, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api } from "../api";
 import HelpTip from "../components/HelpTip";
+import RowActions from "../components/RowActions";
 
 type Cert = {
   id: string;
@@ -486,9 +487,7 @@ export default function SSLPage() {
                           {t("rollbackCert")}
                         </button>
                       )}
-                      <button type="button" className="danger" onClick={() => void remove(c)}>
-                        {t("delete")}
-                      </button>
+                      <RowActions editLabel={t("edit")} deleteLabel={t("delete")} onDelete={() => void remove(c)} />
                     </td>
                   </tr>
                 );

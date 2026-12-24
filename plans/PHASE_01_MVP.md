@@ -108,6 +108,7 @@
 - Yoğun CrowdSec deny listesi + reload anında host `:8088` kısa süre empty-reply verebilir; kararlı worker’larla trafik OK. P01 trafiği için ACL temizliği / WAF off kullanıldı.
 - E2E: ana sayfa dashboard olduğu için smoke testi `/hosts` linkine yönlendirildi.
 - REQ-AUTH-002: panel `WEB_PORT` üzerinde HTTPS; `COOKIE_SECURE=true`; self-signed `data/certs/_panel`. Auth E2E bu oturumda yeniden koşulmadı.
+- REQ-CFG-004: konfigürasyon sürüm listesi ve saklama son 30 kayıt.
 
 ## 9. Çıkış
 

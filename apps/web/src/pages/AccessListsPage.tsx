@@ -2,6 +2,7 @@ import { FormEvent, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api } from "../api";
 import HelpTip from "../components/HelpTip";
+import RowActions from "../components/RowActions";
 
 type Item = { directive: "allow" | "deny"; value: string; sort_order?: number };
 
@@ -206,13 +207,13 @@ export default function AccessListsPage() {
                 </td>
                 <td>{a.match_source === "peer" ? t("accessListPeer") : t("accessListClient")}</td>
                 <td>{(a.items || []).length}</td>
-                <td className="row">
-                  <button type="button" className="secondary" onClick={() => startEdit(a)}>
-                    {t("edit")}
-                  </button>
-                  <button type="button" className="secondary" onClick={() => void remove(a)}>
-                    {t("delete")}
-                  </button>
+                <td>
+                  <RowActions
+                    editLabel={t("edit")}
+                    deleteLabel={t("delete")}
+                    onEdit={() => startEdit(a)}
+                    onDelete={() => void remove(a)}
+                  />
                 </td>
               </tr>
             ))}

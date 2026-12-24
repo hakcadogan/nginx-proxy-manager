@@ -72,7 +72,7 @@ Host gövdesi (REQ-PROXY-013): `hsts_max_age` (0\|1–12 ay saniye değerleri), 
 |--------|------|-------|-----|
 | POST | `/config/validate` | P01 | REQ-CFG-009, REQ-API-004 |
 | POST | `/config/apply` | P01 | REQ-CFG-003, REQ-API-004 |
-| GET | `/config/versions` | P01 | REQ-CFG-004 |
+| GET | `/config/versions` | P01 | REQ-CFG-004 | Son 30 sürüm |
 | GET | `/config/versions/{id}` | P01 | REQ-CFG-004 |
 | POST | `/config/rollback` | P01 | REQ-CFG-005/006 |
 | GET | `/config/status` | P01 | REQ-API-004 |

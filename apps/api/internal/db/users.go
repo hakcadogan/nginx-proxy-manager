@@ -287,7 +287,7 @@ func (s *Store) RunRetention(ctx context.Context) (map[string]int64, error) {
 	out := map[string]int64{}
 	auditDays := 90
 	secDays := 30
-	cfgKeep := 50
+	cfgKeep := 30
 	if v, err := s.GetSetting(ctx, "audit_retention_days"); err == nil {
 		if n, e := parsePositiveInt(v); e == nil {
 			auditDays = n

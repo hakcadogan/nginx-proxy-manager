@@ -376,7 +376,7 @@ func (h *ConfigHandler) Status(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *ConfigHandler) Versions(w http.ResponseWriter, r *http.Request) {
-	items, err := h.Store.ListConfigVersions(r.Context(), 50)
+	items, err := h.Store.ListConfigVersions(r.Context(), 30)
 	if err != nil {
 		WriteError(w, http.StatusInternalServerError, "internal", "list failed")
 		return

@@ -48,7 +48,7 @@ export default function ConfigPage() {
       api<{ enabled: boolean; max_mb: number; keep: number; interval_min: number }>("/api/v1/settings/logs"),
     ]);
     setStatus(s);
-    setVersions(v.items || []);
+    setVersions((v.items || []).slice(0, 30));
     setTrusted(normalizeTrustedProxies(net.trusted_proxies || ""));
     setRealIP(net.real_ip_header || "X-Forwarded-For");
     setLogEnabled(!!logs.enabled);

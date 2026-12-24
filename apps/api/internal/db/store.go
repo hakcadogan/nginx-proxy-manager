@@ -119,7 +119,7 @@ func (s *Store) UpdateConfigVersionStatus(ctx context.Context, id uuid.UUID, sta
 
 func (s *Store) ListConfigVersions(ctx context.Context, limit int) ([]models.ConfigVersion, error) {
 	if limit <= 0 {
-		limit = 20
+		limit = 30
 	}
 	rows, err := s.Pool.Query(ctx, `
 		SELECT id, version, checksum, status, message, created_by, created_at

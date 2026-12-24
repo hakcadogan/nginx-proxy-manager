@@ -2,6 +2,7 @@ import { FormEvent, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api } from "../api";
 import HelpTip from "../components/HelpTip";
+import RowActions from "../components/RowActions";
 
 type Profile = {
   id: string;
@@ -137,13 +138,13 @@ export default function RatePage() {
                 <td>{p.burst}</td>
                 <td>{p.connections_per_ip}</td>
                 <td>{p.retry_after_seconds ?? 1}s</td>
-                <td className="row" style={{ gap: 6 }}>
-                  <button type="button" className="secondary" onClick={() => startEdit(p)}>
-                    {t("edit")}
-                  </button>
-                  <button type="button" className="danger" onClick={() => void remove(p)}>
-                    {t("delete")}
-                  </button>
+                <td>
+                  <RowActions
+                    editLabel={t("edit")}
+                    deleteLabel={t("delete")}
+                    onEdit={() => startEdit(p)}
+                    onDelete={() => void remove(p)}
+                  />
                 </td>
               </tr>
             ))}
