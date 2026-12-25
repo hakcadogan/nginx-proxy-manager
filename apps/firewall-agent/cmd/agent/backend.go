@@ -107,6 +107,9 @@ func hasManagementAllow(rules []rule, cidr, sshPort string) bool {
 		if src != "*" && src != cidr {
 			continue
 		}
+		if normAny(r.SPort) != "*" {
+			continue
+		}
 		dp := normAny(r.DPort)
 		if dp == "*" || dp == sshPort || portCovers(dp, sshPort) {
 			return true
@@ -310,10 +313,11 @@ var (
 	nftSaddrRe   = regexp.MustCompile(`(?:^|\s)ip saddr (?:!=\s*)?(\{[^}]+\}|\S+)`)
 	nftDaddrRe   = regexp.MustCompile(`(?:^|\s)ip daddr (?:!=\s*)?(\{[^}]+\}|\S+)`)
 	nftDportRe   = regexp.MustCompile(`(?:^|\s)(tcp|udp) dport (?:!=\s*)?(\{[^}]+\}|\S+)`)
+	nftSportRe   = regexp.MustCompile(`(?:^|\s)(tcp|udp) sport (?:!=\s*)?(\{[^}]+\}|\S+)`)
 	nftProtoRe   = regexp.MustCompile(`\bmeta l4proto (tcp|udp|icmp)\b`)
 	nftIifRe     = regexp.MustCompile(`(?:^|\s)iifname (?:!=\s*)?(\{[^}]+\}|"[^"]+"|\S+)`)
 	nftIifOnlyRe = regexp.MustCompile(`(?:^|\s)iif (?:!=\s*)?(\{[^}]+\}|"[^"]+"|\S+)`)
-	nftNegRe     = regexp.MustCompile(`\b(saddr|daddr|dport|iifname|iif)\s+!=`)
+	nftNegRe     = regexp.MustCompile(`\b(saddr|daddr|dport|sport|iifname|iif)\s+!=`)
 )
 
 func parseNftRuleLine(line, dir string) []rule {
@@ -355,6 +359,7 @@ func parseNftRuleLine(line, dir string) []rule {
 	sources := nftAddrs(nftSaddrRe, t)
 	dests := nftAddrs(nftDaddrRe, t)
 	proto, ports := nftProtoPorts(t)
+	sports := nftSportPorts(t)
 	if len(sources) == 0 {
 		sources = []string{"*"}
 	}
@@ -364,6 +369,9 @@ func parseNftRuleLine(line, dir string) []rule {
 	if len(ports) == 0 {
 		ports = []string{"*"}
 	}
+	if len(sports) == 0 {
+		sports = []string{"*"}
+	}
 	if proto == "" {
 		proto = "any"
 	}
@@ -371,17 +379,19 @@ func parseNftRuleLine(line, dir string) []rule {
 	for _, src := range sources {
 		for _, dst := range dests {
 			for _, port := range ports {
-				r := rule{
-					Action: action, Direction: dir, Protocol: proto,
-					Source: src, Destination: dst, DPort: port,
-					Interface: iface, Comment: comment, Raw: raw,
-				}
-				if !nftMeaningful(r) {
-					continue
-				}
-				out = append(out, r)
-				if len(out) >= 32 {
-					return out
+				for _, sport := range sports {
+					r := rule{
+						Action: action, Direction: dir, Protocol: proto,
+						Source: src, Destination: dst, DPort: port, SPort: sport,
+						Interface: iface, Comment: comment, Raw: raw,
+					}
+					if !nftMeaningful(r) {
+						continue
+					}
+					out = append(out, r)
+					if len(out) >= 32 {
+						return out
+					}
 				}
 			}
 		}
@@ -437,6 +447,21 @@ func nftProtoPorts(line string) (string, []string) {
 		}
 	}
 	return proto, ports
+}
+
+func nftSportPorts(line string) []string {
+	m := nftSportRe.FindStringSubmatch(line)
+	if len(m) < 3 {
+		return nil
+	}
+	var ports []string
+	for _, p := range nftSet(m[2]) {
+		p = strings.Trim(p, `"`)
+		if portRe.MatchString(p) {
+			ports = append(ports, p)
+		}
+	}
+	return ports
 }
 
 func nftIfaceList(line string) []string {
@@ -517,6 +542,9 @@ func nftMeaningful(r rule) bool {
 	if r.DPort != "" && r.DPort != "*" {
 		return true
 	}
+	if r.SPort != "" && r.SPort != "*" {
+		return true
+	}
 	if r.Interface != "" && !isInfraIface(r.Interface) {
 		return true
 	}
@@ -568,6 +596,10 @@ func parseIptablesSave(raw string) []rule {
 				case "--dport":
 					if i+1 < len(fields) {
 						r.DPort = fields[i+1]
+					}
+				case "--sport":
+					if i+1 < len(fields) {
+						r.SPort = fields[i+1]
 					}
 				case "-j":
 					if i+1 < len(fields) {
@@ -735,6 +767,10 @@ func parseUFWUserRulesFile(raw string) []rule {
 			case "--dport":
 				if i+1 < len(fields) {
 					r.DPort = fields[i+1]
+				}
+			case "--sport":
+				if i+1 < len(fields) {
+					r.SPort = fields[i+1]
 				}
 			case "-i":
 				if i+1 < len(fields) {
@@ -1013,6 +1049,10 @@ func dockerUserRuleArgs(r rule, originalDst bool) []string {
 			args = append(args, "--dport", port)
 		}
 	}
+	sp := normAny(r.SPort)
+	if sp != "*" && (proto == "tcp" || proto == "udp") {
+		args = append(args, "--sport", strings.ReplaceAll(sp, "-", ":"))
+	}
 	args = append(args, "-j", strings.ToUpper(r.Action))
 	return args
 }
@@ -1115,6 +1155,10 @@ func nftExprMode(r rule, publish bool) string {
 			parts = append(parts, proto+" dport "+nftPort(dp))
 		}
 	}
+	sp := normAny(r.SPort)
+	if sp != "*" && (proto == "tcp" || proto == "udp") {
+		parts = append(parts, proto+" sport "+nftPort(sp))
+	}
 	parts = append(parts, r.Action)
 	if c := strings.TrimSpace(r.Comment); c != "" {
 		parts = append(parts, `comment `+strconv.Quote(c))
@@ -1177,6 +1221,10 @@ func renderIptables(rules []rule) string {
 		if dp != "*" && (proto == "tcp" || proto == "udp" || proto == "*") {
 			parts = append(parts, "-m", "conntrack", "--ctorigdstport", strings.ReplaceAll(dp, "-", ":"))
 		}
+		sp := normAny(r.SPort)
+		if sp != "*" && (proto == "tcp" || proto == "udp") {
+			parts = append(parts, "--sport", strings.ReplaceAll(sp, "-", ":"))
+		}
 		parts = append(parts, "-j", strings.ToUpper(r.Action))
 		b.WriteString(strings.Join(parts, " "))
 		b.WriteByte('\n')
@@ -1211,6 +1259,10 @@ func renderIptables(rules []rule) string {
 		dp := normAny(r.DPort)
 		if dp != "*" && (proto == "tcp" || proto == "udp") {
 			parts = append(parts, "--dport", dp)
+		}
+		sp := normAny(r.SPort)
+		if sp != "*" && (proto == "tcp" || proto == "udp") {
+			parts = append(parts, "--sport", sp)
 		}
 		j := strings.ToUpper(r.Action)
 		parts = append(parts, "-j", j)

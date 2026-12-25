@@ -24,7 +24,7 @@ func (h *FirewallHandler) Status(w http.ResponseWriter, r *http.Request) {
 	if h.Agent == nil {
 		WriteJSON(w, http.StatusOK, map[string]any{
 			"configured": false, "active": false, "backend": "none",
-			"detail": "FIREWALL_AGENT_URL/TOKEN not set",
+			"detail":          "FIREWALL_AGENT_URL/TOKEN not set",
 			"defaults_seeded": seeded,
 		})
 		return
@@ -140,7 +140,10 @@ func importRuleMeaningful(r models.FWRule) bool {
 	if r.PortKind == "port" && strings.TrimSpace(r.PortValue) != "" {
 		return true
 	}
-	if r.SourceKind == "group" || r.DestKind == "group" || r.PortKind == "group" {
+	if r.SportKind == "port" && strings.TrimSpace(r.SportValue) != "" {
+		return true
+	}
+	if r.SourceKind == "group" || r.DestKind == "group" || r.PortKind == "group" || r.SportKind == "group" {
 		return true
 	}
 	if strings.TrimSpace(r.Interface) != "" {
@@ -150,7 +153,7 @@ func importRuleMeaningful(r models.FWRule) bool {
 }
 
 func fwRuleKey(r models.FWRule) string {
-	src, dst, port := "*", "*", "*"
+	src, dst, port, sport := "*", "*", "*", "*"
 	if r.SourceKind == "cidr" && strings.TrimSpace(r.SourceValue) != "" {
 		src = strings.TrimSpace(r.SourceValue)
 	}
@@ -159,6 +162,13 @@ func fwRuleKey(r models.FWRule) string {
 	}
 	if r.PortKind == "port" && strings.TrimSpace(r.PortValue) != "" {
 		port = strings.TrimSpace(r.PortValue)
+	}
+	sportKind := r.SportKind
+	if sportKind == "" {
+		sportKind = "any"
+	}
+	if sportKind == "port" && strings.TrimSpace(r.SportValue) != "" {
+		sport = strings.TrimSpace(r.SportValue)
 	}
 	proto := r.Protocol
 	if proto == "" || proto == "*" {
@@ -170,7 +180,7 @@ func fwRuleKey(r models.FWRule) string {
 	}
 	return strings.Join([]string{
 		r.Action, dir, proto,
-		r.SourceKind, src, r.DestKind, dst, r.PortKind, port,
+		r.SourceKind, src, r.DestKind, dst, r.PortKind, port, sportKind, sport,
 		strings.TrimSpace(r.Interface),
 	}, "|")
 }
@@ -183,7 +193,7 @@ func normalizedToRule(n models.FWNormalizedRule, pri int) models.FWRule {
 	r := models.FWRule{
 		Name: importDisplayName(n, pri), Enabled: true, Priority: pri * 10,
 		Action: n.Action, Direction: n.Direction, Protocol: n.Protocol,
-		SourceKind: "any", DestKind: "any", PortKind: "any",
+		SourceKind: "any", DestKind: "any", PortKind: "any", SportKind: "any",
 		Interface: n.Interface, Comment: n.Comment, ImportedRaw: raw,
 	}
 	if r.Action == "" {
@@ -203,6 +213,9 @@ func normalizedToRule(n models.FWNormalizedRule, pri int) models.FWRule {
 	}
 	if p := strings.TrimSpace(n.DPort); p != "" && p != "*" && p != "any" {
 		r.PortKind, r.PortValue = "port", p
+	}
+	if p := strings.TrimSpace(n.SPort); p != "" && p != "*" && p != "any" {
+		r.SportKind, r.SportValue = "port", p
 	}
 	return r
 }
@@ -812,14 +825,20 @@ func expandRule(rule models.FWRule, ips map[uuid.UUID]models.FWIPGroup, ports ma
 	if err != nil {
 		return nil, err
 	}
+	sports, err := resolvePorts(rule.SportKind, rule.SportValue, rule.SportGroupID, ports)
+	if err != nil {
+		return nil, err
+	}
 	var out []models.FWNormalizedRule
 	for _, s := range sources {
 		for _, d := range dests {
 			for _, p := range dports {
-				out = append(out, models.FWNormalizedRule{
-					Action: rule.Action, Direction: rule.Direction, Protocol: rule.Protocol,
-					Source: s, Destination: d, DPort: p, Interface: rule.Interface, Comment: rule.Comment,
-				})
+				for _, sp := range sports {
+					out = append(out, models.FWNormalizedRule{
+						Action: rule.Action, Direction: rule.Direction, Protocol: rule.Protocol,
+						Source: s, Destination: d, DPort: p, SPort: sp, Interface: rule.Interface, Comment: rule.Comment,
+					})
+				}
 			}
 		}
 	}
@@ -897,6 +916,9 @@ func normalizeFWRule(r *models.FWRule) error {
 	}
 	if r.PortKind == "" {
 		r.PortKind = "any"
+	}
+	if r.SportKind == "" {
+		r.SportKind = "any"
 	}
 	if r.Priority == 0 {
 		r.Priority = 100

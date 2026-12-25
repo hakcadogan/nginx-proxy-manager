@@ -196,6 +196,30 @@ func TestRenderNftDestination(t *testing.T) {
 	}
 }
 
+func TestRenderNftSourcePort(t *testing.T) {
+	s := renderNft([]rule{{
+		Action: "accept", Direction: "in", Protocol: "tcp",
+		Source: "*", Destination: "*", DPort: "443", SPort: "51000",
+	}})
+	if !contains(s, "tcp sport 51000") || !contains(s, "tcp dport 443") {
+		t.Fatal("expected source and destination ports:", s)
+	}
+}
+
+func TestManagementAllowIgnoresSourcePortLock(t *testing.T) {
+	req := applyReq{
+		ManagementCIDRs:   []string{"203.0.113.10/32"},
+		ManagementSSHPort: "22",
+		Rules: []rule{{
+			Action: "accept", Direction: "in", Protocol: "tcp",
+			Source: "203.0.113.10/32", Destination: "*", DPort: "22", SPort: "51000",
+		}},
+	}
+	if err := validateRules(req); err == nil {
+		t.Fatal("SSH accept limited to one source port must not satisfy the management guard")
+	}
+}
+
 func TestRenderNftDockerPublishMirrorsInbound(t *testing.T) {
 	s := renderNft([]rule{
 		{Action: "accept", Direction: "in", Protocol: "tcp", Source: "203.0.113.10/32", Destination: "*", DPort: "443"},

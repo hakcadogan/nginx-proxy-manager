@@ -495,10 +495,9 @@ button.icon-btn.is-spinning svg {
 
 .fw-rule-row {
   display: flex;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   align-items: flex-end;
   gap: 0.65rem;
-  overflow-x: auto;
   padding-bottom: 0.15rem;
 }
 

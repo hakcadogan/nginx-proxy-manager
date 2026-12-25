@@ -206,6 +206,7 @@ func scanFWRule(row scannable) (models.FWRule, error) {
 		&r.SourceKind, &r.SourceValue, &r.SourceGroupID,
 		&r.DestKind, &r.DestValue, &r.DestGroupID,
 		&r.PortKind, &r.PortValue, &r.PortGroupID,
+		&r.SportKind, &r.SportValue, &r.SportGroupID,
 		&r.Interface, &r.Comment, &r.ImportedRaw, &r.CreatedAt, &r.UpdatedAt,
 	)
 	return r, err
@@ -215,6 +216,7 @@ const fwRuleCols = `id, name, enabled, priority, action, direction, protocol,
 	source_kind, source_value, source_group_id,
 	dest_kind, dest_value, dest_group_id,
 	port_kind, port_value, port_group_id,
+	sport_kind, sport_value, sport_group_id,
 	interface, comment, imported_raw, created_at, updated_at`
 
 func (s *Store) ListFWRules(ctx context.Context) ([]models.FWRule, error) {
@@ -242,21 +244,30 @@ func (s *Store) GetFWRule(ctx context.Context, id uuid.UUID) (models.FWRule, err
 	return r, err
 }
 
+func defaultFWSport(r *models.FWRule) {
+	if strings.TrimSpace(r.SportKind) == "" {
+		r.SportKind = "any"
+	}
+}
+
 func (s *Store) CreateFWRule(ctx context.Context, r models.FWRule) (models.FWRule, error) {
+	defaultFWSport(&r)
 	return scanFWRule(s.Pool.QueryRow(ctx, `
 		INSERT INTO fw_rules (
 			name, enabled, priority, action, direction, protocol,
 			source_kind, source_value, source_group_id,
 			dest_kind, dest_value, dest_group_id,
 			port_kind, port_value, port_group_id,
+			sport_kind, sport_value, sport_group_id,
 			interface, comment, imported_raw
 		) VALUES (
-			$1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18
+			$1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21
 		) RETURNING `+fwRuleCols,
 		r.Name, r.Enabled, r.Priority, r.Action, r.Direction, r.Protocol,
 		r.SourceKind, r.SourceValue, r.SourceGroupID,
 		r.DestKind, r.DestValue, r.DestGroupID,
 		r.PortKind, r.PortValue, r.PortGroupID,
+		r.SportKind, r.SportValue, r.SportGroupID,
 		r.Interface, r.Comment, r.ImportedRaw,
 	))
 }
@@ -264,6 +275,7 @@ func (s *Store) CreateFWRule(ctx context.Context, r models.FWRule) (models.FWRul
 // CreateFWRuleIfNameAbsent inserts only when no row with the same non-empty name exists
 // (platform default seed; concurrent Status+ListRules race).
 func (s *Store) CreateFWRuleIfNameAbsent(ctx context.Context, r models.FWRule) (created bool, err error) {
+	defaultFWSport(&r)
 	name := strings.TrimSpace(r.Name)
 	if name == "" {
 		_, err = s.CreateFWRule(ctx, r)
@@ -276,15 +288,17 @@ func (s *Store) CreateFWRuleIfNameAbsent(ctx context.Context, r models.FWRule) (
 			source_kind, source_value, source_group_id,
 			dest_kind, dest_value, dest_group_id,
 			port_kind, port_value, port_group_id,
+			sport_kind, sport_value, sport_group_id,
 			interface, comment, imported_raw
 		)
-		SELECT $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18
+		SELECT $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21
 		WHERE NOT EXISTS (SELECT 1 FROM fw_rules WHERE name = $1)
 		RETURNING id`,
 		name, r.Enabled, r.Priority, r.Action, r.Direction, r.Protocol,
 		r.SourceKind, r.SourceValue, r.SourceGroupID,
 		r.DestKind, r.DestValue, r.DestGroupID,
 		r.PortKind, r.PortValue, r.PortGroupID,
+		r.SportKind, r.SportValue, r.SportGroupID,
 		r.Interface, r.Comment, r.ImportedRaw,
 	).Scan(&id)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -314,19 +328,22 @@ func (s *Store) DedupFWRulesByExactName(ctx context.Context, names []string) (in
 }
 
 func (s *Store) UpdateFWRule(ctx context.Context, r models.FWRule) (models.FWRule, error) {
+	defaultFWSport(&r)
 	out, err := scanFWRule(s.Pool.QueryRow(ctx, `
 		UPDATE fw_rules SET
 			name=$2, enabled=$3, priority=$4, action=$5, direction=$6, protocol=$7,
 			source_kind=$8, source_value=$9, source_group_id=$10,
 			dest_kind=$11, dest_value=$12, dest_group_id=$13,
 			port_kind=$14, port_value=$15, port_group_id=$16,
-			interface=$17, comment=$18, imported_raw=$19, updated_at=now()
+			sport_kind=$17, sport_value=$18, sport_group_id=$19,
+			interface=$20, comment=$21, imported_raw=$22, updated_at=now()
 		WHERE id=$1
 		RETURNING `+fwRuleCols,
 		r.ID, r.Name, r.Enabled, r.Priority, r.Action, r.Direction, r.Protocol,
 		r.SourceKind, r.SourceValue, r.SourceGroupID,
 		r.DestKind, r.DestValue, r.DestGroupID,
 		r.PortKind, r.PortValue, r.PortGroupID,
+		r.SportKind, r.SportValue, r.SportGroupID,
 		r.Interface, r.Comment, r.ImportedRaw,
 	))
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -358,6 +375,7 @@ func (s *Store) ApplyFWImport(ctx context.Context, deleteIDs []uuid.UUID, add []
 		}
 	}
 	for _, r := range add {
+		defaultFWSport(&r)
 		if strings.TrimSpace(r.ImportedRaw) == "" {
 			r.ImportedRaw = "imported"
 		}
@@ -367,12 +385,14 @@ func (s *Store) ApplyFWImport(ctx context.Context, deleteIDs []uuid.UUID, add []
 				source_kind, source_value, source_group_id,
 				dest_kind, dest_value, dest_group_id,
 				port_kind, port_value, port_group_id,
+				sport_kind, sport_value, sport_group_id,
 				interface, comment, imported_raw
-			) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)`,
+			) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21)`,
 			r.Name, r.Enabled, r.Priority, r.Action, r.Direction, r.Protocol,
 			r.SourceKind, r.SourceValue, r.SourceGroupID,
 			r.DestKind, r.DestValue, r.DestGroupID,
 			r.PortKind, r.PortValue, r.PortGroupID,
+			r.SportKind, r.SportValue, r.SportGroupID,
 			r.Interface, r.Comment, r.ImportedRaw,
 		); err != nil {
 			return err
@@ -391,18 +411,21 @@ func (s *Store) ReplaceFWRules(ctx context.Context, rules []models.FWRule) error
 		return err
 	}
 	for _, r := range rules {
+		defaultFWSport(&r)
 		_, err := tx.Exec(ctx, `
 			INSERT INTO fw_rules (
 				name, enabled, priority, action, direction, protocol,
 				source_kind, source_value, source_group_id,
 				dest_kind, dest_value, dest_group_id,
 				port_kind, port_value, port_group_id,
+				sport_kind, sport_value, sport_group_id,
 				interface, comment, imported_raw
-			) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)`,
+			) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21)`,
 			r.Name, r.Enabled, r.Priority, r.Action, r.Direction, r.Protocol,
 			r.SourceKind, r.SourceValue, r.SourceGroupID,
 			r.DestKind, r.DestValue, r.DestGroupID,
 			r.PortKind, r.PortValue, r.PortGroupID,
+			r.SportKind, r.SportValue, r.SportGroupID,
 			r.Interface, r.Comment, r.ImportedRaw,
 		)
 		if err != nil {

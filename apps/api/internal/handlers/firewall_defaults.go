@@ -31,31 +31,31 @@ func platformFWDefaultRules(panelPort string) []models.FWRule {
 		{
 			Name: "nsp-http", Enabled: true, Priority: 10,
 			Action: "accept", Direction: "in", Protocol: "tcp",
-			SourceKind: "any", DestKind: "any", PortKind: "port", PortValue: "80",
+			SourceKind: "any", DestKind: "any", PortKind: "port", PortValue: "80", SportKind: "any",
 			Comment: "NSP default: HTTP (nginx)",
 		},
 		{
 			Name: "nsp-https", Enabled: true, Priority: 20,
 			Action: "accept", Direction: "in", Protocol: "tcp",
-			SourceKind: "any", DestKind: "any", PortKind: "port", PortValue: "443",
+			SourceKind: "any", DestKind: "any", PortKind: "port", PortValue: "443", SportKind: "any",
 			Comment: "NSP default: HTTPS (nginx)",
 		},
 		{
 			Name: "nsp-panel", Enabled: true, Priority: 30,
 			Action: "accept", Direction: "in", Protocol: "tcp",
-			SourceKind: "any", DestKind: "any", PortKind: "port", PortValue: panelPort,
+			SourceKind: "any", DestKind: "any", PortKind: "port", PortValue: panelPort, SportKind: "any",
 			Comment: "NSP default: panel (web " + panelPort + ")",
 		},
 		{
 			Name: "nsp-api", Enabled: true, Priority: 40,
 			Action: "accept", Direction: "in", Protocol: "tcp",
-			SourceKind: "any", DestKind: "any", PortKind: "port", PortValue: "8081",
+			SourceKind: "any", DestKind: "any", PortKind: "port", PortValue: "8081", SportKind: "any",
 			Comment: "NSP default: API (only if host-published)",
 		},
 		{
 			Name: fwProtectedAgentRule, Enabled: true, Priority: 50,
 			Action: "accept", Direction: "in", Protocol: "tcp",
-			SourceKind: "cidr", SourceValue: "172.16.0.0/12", DestKind: "any", PortKind: "port", PortValue: "8092",
+			SourceKind: "cidr", SourceValue: "172.16.0.0/12", DestKind: "any", PortKind: "port", PortValue: "8092", SportKind: "any",
 			Comment: "Agent (Docker) — protected; edit source CIDR only; do not publish 8092",
 		},
 	}
@@ -135,6 +135,9 @@ func lockProtectedFWRule(existing, body *models.FWRule) {
 	body.PortKind = "port"
 	body.PortValue = "8092"
 	body.PortGroupID = nil
+	body.SportKind = "any"
+	body.SportValue = ""
+	body.SportGroupID = nil
 	if body.SourceKind == "" {
 		body.SourceKind = "cidr"
 	}

@@ -33,6 +33,9 @@ type FWRule = {
   port_kind: string;
   port_value: string;
   port_group_id?: string | null;
+  sport_kind: string;
+  sport_value: string;
+  sport_group_id?: string | null;
   interface: string;
   comment: string;
   imported_raw?: string;
@@ -58,6 +61,9 @@ const emptyRule = (): RuleForm => ({
   port_kind: "any",
   port_value: "",
   port_group_id: null,
+  sport_kind: "any",
+  sport_value: "",
+  sport_group_id: null,
   interface: "",
   comment: "",
   imported_raw: "",
@@ -66,6 +72,12 @@ const emptyRule = (): RuleForm => ({
 function addrLabel(kind: string, value: string, groupId: string | null | undefined, groups: IPGroup[]) {
   if (kind === "group") return groups.find((g) => g.id === groupId)?.name || "group";
   if (kind === "cidr") return value || "*";
+  return "*";
+}
+
+function portLabel(kind: string, value: string, groupId: string | null | undefined, groups: PortGroup[]) {
+  if (kind === "group") return groups.find((g) => g.id === groupId)?.name || "group";
+  if (kind === "port") return value || "*";
   return "*";
 }
 
@@ -86,6 +98,9 @@ function ruleToForm(r: FWRule): RuleForm {
     port_kind: r.port_kind || "any",
     port_value: r.port_value || "",
     port_group_id: r.port_group_id || null,
+    sport_kind: r.sport_kind || "any",
+    sport_value: r.sport_value || "",
+    sport_group_id: r.sport_group_id || null,
     interface: r.interface || "",
     comment: r.comment || "",
     imported_raw: r.imported_raw || "",
@@ -235,6 +250,7 @@ export default function FirewallPage() {
       source_group_id: form.source_kind === "group" && form.source_group_id ? form.source_group_id : null,
       dest_group_id: form.dest_kind === "group" && form.dest_group_id ? form.dest_group_id : null,
       port_group_id: form.port_kind === "group" && form.port_group_id ? form.port_group_id : null,
+      sport_group_id: form.sport_kind === "group" && form.sport_group_id ? form.sport_group_id : null,
     };
   }
 
@@ -596,6 +612,8 @@ export default function FirewallPage() {
                     onChange={(e) => setRuleForm({ ...ruleForm, priority: Number(e.target.value) })}
                   />
                 </div>
+              </div>
+              <div className="fw-rule-row">
                 <div>
                   <label htmlFor="rsk">{t("fwSource")}</label>
                   <select
@@ -667,16 +685,47 @@ export default function FirewallPage() {
                   </div>
                 )}
                 <div>
-                  <label htmlFor="rpk">{t("fwPort")}</label>
+                  <label htmlFor="rspk">{t("fwSourcePort")}</label>
+                  <select id="rspk" value={ruleForm.sport_kind} onChange={(e) => setRuleForm({ ...ruleForm, sport_kind: e.target.value })}>
+                    <option value="any">{t("all")}</option>
+                    <option value="port">{t("fwSourcePort")}</option>
+                    <option value="group">{t("fwPortGroups")}</option>
+                  </select>
+                </div>
+                {ruleForm.sport_kind === "port" && (
+                  <div className="fw-rule-narrow">
+                    <label htmlFor="rspv">{t("fwSourcePort")}</label>
+                    <input id="rspv" value={ruleForm.sport_value} onChange={(e) => setRuleForm({ ...ruleForm, sport_value: e.target.value })} />
+                  </div>
+                )}
+                {ruleForm.sport_kind === "group" && (
+                  <div className="fw-rule-grow">
+                    <label htmlFor="rspg">{t("fwPortGroups")}</label>
+                    <select
+                      id="rspg"
+                      value={ruleForm.sport_group_id || ""}
+                      onChange={(e) => setRuleForm({ ...ruleForm, sport_group_id: e.target.value || null })}
+                    >
+                      <option value="">—</option>
+                      {portGroups.map((g) => (
+                        <option key={g.id} value={g.id}>
+                          {g.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+                <div>
+                  <label htmlFor="rpk">{t("fwDestPort")}</label>
                   <select id="rpk" value={ruleForm.port_kind} onChange={(e) => setRuleForm({ ...ruleForm, port_kind: e.target.value })}>
                     <option value="any">{t("all")}</option>
-                    <option value="port">{t("fwPort")}</option>
+                    <option value="port">{t("fwDestPort")}</option>
                     <option value="group">{t("fwPortGroups")}</option>
                   </select>
                 </div>
                 {ruleForm.port_kind === "port" && (
                   <div className="fw-rule-narrow">
-                    <label htmlFor="rpv">{t("fwPort")}</label>
+                    <label htmlFor="rpv">{t("fwDestPort")}</label>
                     <input id="rpv" value={ruleForm.port_value} onChange={(e) => setRuleForm({ ...ruleForm, port_value: e.target.value })} />
                   </div>
                 )}
@@ -726,14 +775,15 @@ export default function FirewallPage() {
                     <th>{t("fwAction")}</th>
                     <th>{t("fwSource")}</th>
                     <th>{t("fwDest")}</th>
-                    <th>{t("fwPort")}</th>
+                    <th>{t("fwSourcePort")}</th>
+                    <th>{t("fwDestPort")}</th>
                     <th>{t("actions")}</th>
                   </tr>
                 </thead>
                 <tbody>
                   {rules.length === 0 && (
                     <tr>
-                      <td colSpan={7} className="muted">
+                      <td colSpan={8} className="muted">
                         {t("fwRulesEmpty")}
                       </td>
                     </tr>
@@ -749,13 +799,8 @@ export default function FirewallPage() {
                       </td>
                       <td>{addrLabel(r.source_kind, r.source_value, r.source_group_id, ipGroups)}</td>
                       <td>{addrLabel(r.dest_kind, r.dest_value, r.dest_group_id, ipGroups)}</td>
-                      <td>
-                        {r.port_kind === "group"
-                          ? portGroups.find((g) => g.id === r.port_group_id)?.name || "group"
-                          : r.port_kind === "port"
-                            ? r.port_value
-                            : "*"}
-                      </td>
+                      <td>{portLabel(r.sport_kind, r.sport_value, r.sport_group_id, portGroups)}</td>
+                      <td>{portLabel(r.port_kind, r.port_value, r.port_group_id, portGroups)}</td>
                       <td>
                         <div className="table-actions">
                           <button

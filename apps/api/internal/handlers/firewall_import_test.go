@@ -130,3 +130,18 @@ func TestExpandRuleKeepsDestination(t *testing.T) {
 		t.Fatalf("group dest = %#v", groupOut)
 	}
 }
+
+func TestExpandRuleKeepsSourcePort(t *testing.T) {
+	out, err := expandRule(models.FWRule{
+		Action: "accept", Direction: "in", Protocol: "tcp",
+		SourceKind: "any", DestKind: "any",
+		SportKind: "port", SportValue: "51000",
+		PortKind: "port", PortValue: "443",
+	}, map[uuid.UUID]models.FWIPGroup{}, map[uuid.UUID]models.FWPortGroup{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(out) != 1 || out[0].SPort != "51000" || out[0].DPort != "443" {
+		t.Fatalf("sport = %#v", out)
+	}
+}

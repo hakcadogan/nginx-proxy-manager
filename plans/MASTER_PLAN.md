@@ -139,4 +139,5 @@ Kodlamaya geçiş: **kullanıcı onayı sonrası** ve yalnızca aktif aşama.
 | 2026-12-24 | REQ-QA-007/REQ-WAF-002/REQ-IDS-001: npm/Go/imaj pinleri güncel sürümlere çekildi (CRS 4.32.0, CrowdSec v1.8.3, Redis 8.12.2, Postgres 16.16) |
 | 2026-12-24 | REQ-UI-010/REQ-CFG-004: özet kartları sadeleştirildi; config sürüm listesi son 30; LB/ACL/rate/SSL düzenle-sil ikon |
 | 2026-12-26 | REQ-UI-014/REQ-FW-005: firewall kural formunda ve listesinde hedef (tümü/CIDR/IP grubu). Tarayıcı smoke giriş engeli nedeniyle açık |
+| 2026-12-26 | REQ-UI-014/REQ-FW-005: kaynak port; kural formu iki satır (üst: aksiyon/yön/protokol/öncelik). Tarayıcı smoke giriş engeli nedeniyle açık |
 | 2026-10-23 | REQ-LB-008: elle disable (`admin_disabled`) health probe ile geri açılmaz |

@@ -247,7 +247,7 @@ Bu belge proje kapsamının **tek kaynağıdır**. Her gereksinimin benzersiz ID
 
 **Teknik not (UI, 2026-12-24):** IDS/IPS ban, allow, deny, geçmiş ve zaman çizelgesi listeleri sayfa açılışında yüklenir; anlık poll yoktur. Arama kutusunun yanında yenile ikonu listeyi yeniden çeker (`REQ-IDS-009`, `REQ-UI-008`). WAF Gelişmiş sekmesi Global ModSecurity (ayarlar + IP/UA allowlist) ile Özel ModSecurity kurallarını ayrı alt sekmelerde gösterir (`REQ-UI-007`, `REQ-WAF-017`, `REQ-WAF-018`). Özet ekranı host, pool, üye ve sertifika kartlarını gösterir; kalan gün ve konfigürasyon kartları yoktur (`REQ-UI-010`). Konfigürasyon sürüm listesi son 30 kaydı tutar (`REQ-CFG-004`). Yük dengeleme, access list, rate limit ve SSL satırlarında düzenle/sil işlemleri ikon düğmedir. Yerel panel giriş ekranı açıldı; özet, konfigürasyon, yük dengeleme, access list, rate limit ve SSL ekranlarının tarayıcı smoke’u yerel `admin@example.com` parolası bilinmediği için yapılmadı. Durum etiketleri bu yüzden değiştirilmedi.
 
-**Teknik not (FW UI, 2026-12-26):** Kural formu ve listesi kaynakla aynı hedef seçimini gösterir: tümü, CIDR veya IP grubu (`REQ-FW-005`, `REQ-UI-014`). Apply hedefi `destination` olarak agent’a iletir. Tarayıcı smoke yerel giriş parolası bilinmediği için açık; durum etiketleri değişmedi.
+**Teknik not (FW UI, 2026-12-26):** Kural formu iki satırdır: üstte aksiyon, yön, protokol, öncelik; altta kaynak, hedef, kaynak port ve hedef port. Kaynak/hedef tümü, CIDR veya IP grubu; portlar tümü, tek değer veya port grubu (`REQ-FW-005`, `REQ-UI-014`). Apply `sport` ve `dport` olarak agent’a iletir. Tarayıcı smoke yerel giriş parolası bilinmediği için açık; durum etiketleri değişmedi.
 
 ---
 
@@ -327,7 +327,7 @@ Bu belge proje kapsamının **tek kaynağıdır**. Her gereksinimin benzersiz ID
 | REQ-FW-002 | Mevcut host kurallarını içe aktarma / listeleme (tam yönetim) | P07 | fw | REQ-FW-001, REQ-DATA-008 | IMPLEMENTED | UFW user kuralları veya nft filtre; Docker/nat yok; elle eklenen durur | `TestParseUFWUserRules` + `TestParseNftSkipsDocker` + import plan |
 | REQ-FW-003 | IP / IP grubu CRUD | P07 | fw | REQ-DATA-008 | IMPLEMENTED | CIDR/IP listesi validate; kuralda referans | API + unit |
 | REQ-FW-004 | Port / port grubu CRUD | P07 | fw | REQ-DATA-008 | IMPLEMENTED | tcp/udp + port/aralık; kuralda referans | API + unit |
-| REQ-FW-005 | Firewall kural CRUD (allow/deny, yön, kaynak/hedef, port) | P07 | fw | REQ-FW-003, REQ-FW-004 | IMPLEMENTED | Grup veya inline; öncelik; enabled; kurulum sonrası platform default seed (80/443/panel/api/8092) | API + unit (`TestPlanPlatformFWDefaults*`) |
+| REQ-FW-005 | Firewall kural CRUD (allow/deny, yön, kaynak/hedef, kaynak/hedef port) | P07 | fw | REQ-FW-003, REQ-FW-004 | IMPLEMENTED | Grup veya inline; öncelik; enabled; kurulum sonrası platform default seed (80/443/panel/api/8092) | API + unit (`TestPlanPlatformFWDefaults*`, `TestExpandRuleKeepsSourcePort`) |
 | REQ-FW-006 | Validate → apply → otomatik rollback (last-good snapshot) | P07 | fw | REQ-FW-002, REQ-FW-008 | IMPLEMENTED | Başarısız apply host’u eski kurallara döner | Failure injection |
 | REQ-FW-007 | Yönetim kilidi koruması (SSH / admin CIDR) | P07 | fw | REQ-FW-005 | IMPLEMENTED | Çoklu CIDR; ayar DB’de kalıcı; apply her CIDR için SSH accept ister | `TestNormalizeFWSettingsMultipleCIDRs` + agent guard |
 | REQ-FW-008 | Host binary firewall-agent (allowlist IPC; Docker socket yok) | P07 | fw | REQ-OPS-010, REQ-CFG-010 | IMPLEMENTED | Token’lı status/list/validate/apply/rollback; serbest shell yok | Security review |

@@ -167,7 +167,7 @@ Host gövdesi (REQ-PROXY-013): `hsts_max_age` (0\|1–12 ay saniye değerleri), 
 | PATCH/DELETE | `/firewall/ip-groups/{id}` | P07 | REQ-FW-003 |
 | GET/POST | `/firewall/port-groups` | P07 | REQ-FW-004 |
 | PATCH/DELETE | `/firewall/port-groups/{id}` | P07 | REQ-FW-004 |
-| GET/POST | `/firewall/rules` | P07 | REQ-FW-005 |
+| GET/POST | `/firewall/rules` | P07 | REQ-FW-005 | `sport_kind` / `sport_value` / `sport_group_id` kaynak port; `port_*` hedef port |
 | PATCH/DELETE | `/firewall/rules/{id}` | P07 | REQ-FW-005 |
 | POST | `/firewall/validate` | P07 | REQ-FW-006 |
 | POST | `/firewall/apply` | P07 | REQ-FW-006 |

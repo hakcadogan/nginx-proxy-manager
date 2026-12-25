@@ -31,7 +31,7 @@ UI (/firewall) ──► API (/api/v1/firewall/*) ──► firewall-agent (host
 
 - `fw_ip_groups` — ad, açıklama, members[] (IP/CIDR)
 - `fw_port_groups` — ad, protokol (tcp/udp/both), ports[] (tek/aralık)
-- `fw_rules` — action, direction, source (group|cidr), dest, port (group|spec), interface?, priority, enabled
+- `fw_rules` — action, direction, source (group|cidr), dest, source port, dest port (group|spec), interface?, priority, enabled
 - `fw_snapshots` — apply öncesi host dump (last-good)
 - `fw_settings` — management CIDR/SSH port `platform_settings` (`fw_management_cidrs`, `fw_management_ssh_port`); agent URL/token Compose env
 
@@ -47,7 +47,7 @@ UI (/firewall) ──► API (/api/v1/firewall/*) ──► firewall-agent (host
 | 7.6 | Validate / apply / rollback + audit | FW-006, FW-007 | IMPLEMENTED (çoklu CIDR ayarı kalıcı) |
 | 7.6b | Stop / start / restart / reload (NSP lifecycle) | FW-009 | IMPLEMENTED |
 | 7.7 | RBAC Admin yazma | AUTH-010 | IMPLEMENTED |
-| 7.8 | Panel UI (durum, gruplar, kurallar düzenle/sıra, kaynak+hedef, apply) | UI-014 | IMPLEMENTED |
+| 7.8 | Panel UI (durum, gruplar, kurallar düzenle/sıra, kaynak+hedef+kaynak port, apply) | UI-014 | IMPLEMENTED |
 | 7.9 | Runbook + E2E / lockout negative | OPS-010, QA-011 | IMPLEMENTED (install.sh + runbook); E2E host lab bekliyor |
 
 ## 5. Sahiplik listesi (REQ)
