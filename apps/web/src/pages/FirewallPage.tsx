@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api } from "../api";
 import HelpTip from "../components/HelpTip";
@@ -120,6 +120,7 @@ export default function FirewallPage() {
   const [sshPort, setSshPort] = useState("22");
   const [ruleForm, setRuleForm] = useState(emptyRule());
   const [editingRuleId, setEditingRuleId] = useState<string | null>(null);
+  const ruleEditorRef = useRef<HTMLElement>(null);
   const [ipName, setIPName] = useState("");
   const [ipMembers, setIPMembers] = useState("");
   const [portName, setPortName] = useState("");
@@ -262,6 +263,13 @@ export default function FirewallPage() {
     setTab("rules");
   }
 
+  useEffect(() => {
+    if (!editingRuleId) return;
+    ruleEditorRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    const name = document.getElementById("rn");
+    if (name instanceof HTMLInputElement) name.focus({ preventScroll: true });
+  }, [editingRuleId]);
+
   function cancelEditRule() {
     setEditingRuleId(null);
     setRuleForm(emptyRule());
@@ -286,7 +294,7 @@ export default function FirewallPage() {
       }
       setEditingRuleId(null);
       setRuleForm(emptyRule());
-      setOk(t("savedOk"));
+      setOk(t("fwSavedNeedApply"));
       await refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "error");
@@ -295,11 +303,13 @@ export default function FirewallPage() {
 
   async function deleteRule(id: string) {
     setError("");
+    setOk("");
     try {
       await api(`/api/v1/firewall/rules/${id}`, { method: "DELETE" });
       if (editingRuleId === id) {
         cancelEditRule();
       }
+      setOk(t("fwSavedNeedApply"));
       await refresh();
     } catch (e) {
       setError(e instanceof Error ? e.message : "error");
@@ -339,6 +349,7 @@ export default function FirewallPage() {
       } else if (editingRuleId === b.id) {
         setRuleForm((f) => ({ ...f, priority: pA }));
       }
+      setOk(t("fwSavedNeedApply"));
       await refresh();
     } catch (e) {
       setError(e instanceof Error ? e.message : "error");
@@ -566,7 +577,7 @@ export default function FirewallPage() {
 
       {tab === "rules" && (
         <div className="stack">
-          <section className="panel stack">
+          <section className="panel stack" ref={ruleEditorRef} id="fw-rule-editor">
             <h2 style={{ margin: 0 }}>{editingRuleId ? t("fwEditRule") : t("fwAddRule")}</h2>
             {editingRuleId && <p className="field-hint">{t("fwEditingRuleHint")}</p>}
             {editingRuleId && rules.find((x) => x.id === editingRuleId)?.protected && (
@@ -789,10 +800,15 @@ export default function FirewallPage() {
                     </tr>
                   )}
                   {rules.map((r, idx) => (
-                    <tr key={r.id} className={editingRuleId === r.id ? "fw-rule-editing" : undefined}>
+                    <tr
+                      key={r.id}
+                      className={[editingRuleId === r.id ? "fw-rule-editing" : "", !r.enabled ? "fw-rule-off" : ""]
+                        .filter(Boolean)
+                        .join(" ") || undefined}
+                    >
                       <td>{r.priority}</td>
                       <td>
-                        {r.name || "—"} {!r.enabled && <span className="muted">({t("disabled")})</span>}
+                        {r.name || "—"} {!r.enabled && <span className="fw-rule-off-label">({t("disabled")})</span>}
                       </td>
                       <td>
                         <code>{r.action}</code>/{r.direction}/{r.protocol}

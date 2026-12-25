@@ -550,6 +550,24 @@ tr.fw-rule-editing td {
   background: color-mix(in srgb, var(--accent, #3b82f6) 12%, transparent);
 }
 
+tr.fw-rule-off td {
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 10%, transparent);
+}
+
+tr.fw-rule-off code {
+  color: var(--danger);
+}
+
+.fw-rule-off-label {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+#fw-rule-editor {
+  scroll-margin-top: 0.75rem;
+}
+
 .table-wrap {
   overflow-x: auto;
   max-width: 100%;
