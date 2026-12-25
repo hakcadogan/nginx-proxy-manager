@@ -186,6 +186,16 @@ func TestRenderNftContainsAccept(t *testing.T) {
 	}
 }
 
+func TestRenderNftDestination(t *testing.T) {
+	s := renderNft([]rule{{
+		Action: "drop", Direction: "out", Protocol: "tcp",
+		Source: "*", Destination: "192.0.2.10/32", DPort: "443",
+	}})
+	if !contains(s, "ip daddr 192.0.2.10/32") {
+		t.Fatal("expected destination match:", s)
+	}
+}
+
 func TestRenderNftDockerPublishMirrorsInbound(t *testing.T) {
 	s := renderNft([]rule{
 		{Action: "accept", Direction: "in", Protocol: "tcp", Source: "203.0.113.10/32", Destination: "*", DPort: "443"},

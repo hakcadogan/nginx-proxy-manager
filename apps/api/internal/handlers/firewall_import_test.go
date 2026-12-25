@@ -95,3 +95,38 @@ func TestPlanFirewallImportKeepsManualAndDropsStale(t *testing.T) {
 		}
 	}
 }
+
+func TestExpandRuleKeepsDestination(t *testing.T) {
+	gid := uuid.New()
+	ips := map[uuid.UUID]models.FWIPGroup{
+		gid: {ID: gid, Name: "office", Members: []string{"198.51.100.0/24", "203.0.113.10/32"}},
+	}
+	ports := map[uuid.UUID]models.FWPortGroup{}
+
+	cidrOut, err := expandRule(models.FWRule{
+		Action: "drop", Direction: "out", Protocol: "tcp",
+		SourceKind: "any", DestKind: "cidr", DestValue: "192.0.2.10/32",
+		PortKind: "port", PortValue: "443",
+	}, ips, ports)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(cidrOut) != 1 || cidrOut[0].Destination != "192.0.2.10/32" || cidrOut[0].Source != "*" {
+		t.Fatalf("cidr dest = %#v", cidrOut)
+	}
+
+	groupOut, err := expandRule(models.FWRule{
+		Action: "accept", Direction: "in", Protocol: "tcp",
+		SourceKind: "any", DestKind: "group", DestGroupID: &gid,
+		PortKind: "port", PortValue: "22",
+	}, ips, ports)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(groupOut) != 2 {
+		t.Fatalf("group dest count = %d", len(groupOut))
+	}
+	if groupOut[0].Destination != "198.51.100.0/24" || groupOut[1].Destination != "203.0.113.10/32" {
+		t.Fatalf("group dest = %#v", groupOut)
+	}
+}

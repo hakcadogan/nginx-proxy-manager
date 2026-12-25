@@ -63,6 +63,12 @@ const emptyRule = (): RuleForm => ({
   imported_raw: "",
 });
 
+function addrLabel(kind: string, value: string, groupId: string | null | undefined, groups: IPGroup[]) {
+  if (kind === "group") return groups.find((g) => g.id === groupId)?.name || "group";
+  if (kind === "cidr") return value || "*";
+  return "*";
+}
+
 function ruleToForm(r: FWRule): RuleForm {
   return {
     name: r.name || "",
@@ -626,6 +632,41 @@ export default function FirewallPage() {
                   </div>
                 )}
                 <div>
+                  <label htmlFor="rdk">{t("fwDest")}</label>
+                  <select
+                    id="rdk"
+                    value={ruleForm.dest_kind}
+                    onChange={(e) => setRuleForm({ ...ruleForm, dest_kind: e.target.value })}
+                  >
+                    <option value="any">{t("all")}</option>
+                    <option value="cidr">CIDR</option>
+                    <option value="group">{t("fwIPGroups")}</option>
+                  </select>
+                </div>
+                {ruleForm.dest_kind === "cidr" && (
+                  <div className="fw-rule-grow">
+                    <label htmlFor="rdv">CIDR</label>
+                    <input id="rdv" value={ruleForm.dest_value} onChange={(e) => setRuleForm({ ...ruleForm, dest_value: e.target.value })} />
+                  </div>
+                )}
+                {ruleForm.dest_kind === "group" && (
+                  <div className="fw-rule-grow">
+                    <label htmlFor="rdg">{t("fwIPGroups")}</label>
+                    <select
+                      id="rdg"
+                      value={ruleForm.dest_group_id || ""}
+                      onChange={(e) => setRuleForm({ ...ruleForm, dest_group_id: e.target.value || null })}
+                    >
+                      <option value="">—</option>
+                      {ipGroups.map((g) => (
+                        <option key={g.id} value={g.id}>
+                          {g.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+                <div>
                   <label htmlFor="rpk">{t("fwPort")}</label>
                   <select id="rpk" value={ruleForm.port_kind} onChange={(e) => setRuleForm({ ...ruleForm, port_kind: e.target.value })}>
                     <option value="any">{t("all")}</option>
@@ -684,6 +725,7 @@ export default function FirewallPage() {
                     <th>{t("name")}</th>
                     <th>{t("fwAction")}</th>
                     <th>{t("fwSource")}</th>
+                    <th>{t("fwDest")}</th>
                     <th>{t("fwPort")}</th>
                     <th>{t("actions")}</th>
                   </tr>
@@ -691,7 +733,7 @@ export default function FirewallPage() {
                 <tbody>
                   {rules.length === 0 && (
                     <tr>
-                      <td colSpan={6} className="muted">
+                      <td colSpan={7} className="muted">
                         {t("fwRulesEmpty")}
                       </td>
                     </tr>
@@ -705,13 +747,8 @@ export default function FirewallPage() {
                       <td>
                         <code>{r.action}</code>/{r.direction}/{r.protocol}
                       </td>
-                      <td>
-                        {r.source_kind === "group"
-                          ? ipGroups.find((g) => g.id === r.source_group_id)?.name || "group"
-                          : r.source_kind === "cidr"
-                            ? r.source_value
-                            : "*"}
-                      </td>
+                      <td>{addrLabel(r.source_kind, r.source_value, r.source_group_id, ipGroups)}</td>
+                      <td>{addrLabel(r.dest_kind, r.dest_value, r.dest_group_id, ipGroups)}</td>
                       <td>
                         {r.port_kind === "group"
                           ? portGroups.find((g) => g.id === r.port_group_id)?.name || "group"

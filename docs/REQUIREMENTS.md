@@ -243,9 +243,11 @@ Bu belge proje kapsamının **tek kaynağıdır**. Her gereksinimin benzersiz ID
 | REQ-UI-011 | Erişilebilir form validasyonu | P01 | ui | REQ-UI-001 | VERIFIED | Hatalar kullanıcıya | Component test |
 | REQ-UI-012 | Oturum timeout / yeniden giriş | P01 | ui | REQ-AUTH-002 | VERIFIED | Expire sonrası login | E2E |
 | REQ-UI-013 | Access list yönetim + host atama UI | P06 | ui | REQ-API-015, REQ-UI-003 | IMPLEMENTED | Liste CRUD, Cloudflare preset, host select | UI smoke |
-| REQ-UI-014 | Host firewall yönetim UI | P07 | ui | REQ-API-016, REQ-UI-001 | IMPLEMENTED | Durum, IP/port grupları, kural CRUD+düzenle+↑↓ sıra, apply/rollback, stop/start/restart/reload | UI smoke |
+| REQ-UI-014 | Host firewall yönetim UI | P07 | ui | REQ-API-016, REQ-UI-001 | IMPLEMENTED | Durum, IP/port grupları, kural CRUD+düzenle+↑↓ sıra, kaynak ve hedef (tümü/CIDR/IP grubu), apply/rollback, stop/start/restart/reload | UI smoke |
 
 **Teknik not (UI, 2026-12-24):** IDS/IPS ban, allow, deny, geçmiş ve zaman çizelgesi listeleri sayfa açılışında yüklenir; anlık poll yoktur. Arama kutusunun yanında yenile ikonu listeyi yeniden çeker (`REQ-IDS-009`, `REQ-UI-008`). WAF Gelişmiş sekmesi Global ModSecurity (ayarlar + IP/UA allowlist) ile Özel ModSecurity kurallarını ayrı alt sekmelerde gösterir (`REQ-UI-007`, `REQ-WAF-017`, `REQ-WAF-018`). Özet ekranı host, pool, üye ve sertifika kartlarını gösterir; kalan gün ve konfigürasyon kartları yoktur (`REQ-UI-010`). Konfigürasyon sürüm listesi son 30 kaydı tutar (`REQ-CFG-004`). Yük dengeleme, access list, rate limit ve SSL satırlarında düzenle/sil işlemleri ikon düğmedir. Yerel panel giriş ekranı açıldı; özet, konfigürasyon, yük dengeleme, access list, rate limit ve SSL ekranlarının tarayıcı smoke’u yerel `admin@example.com` parolası bilinmediği için yapılmadı. Durum etiketleri bu yüzden değiştirilmedi.
+
+**Teknik not (FW UI, 2026-12-26):** Kural formu ve listesi kaynakla aynı hedef seçimini gösterir: tümü, CIDR veya IP grubu (`REQ-FW-005`, `REQ-UI-014`). Apply hedefi `destination` olarak agent’a iletir. Tarayıcı smoke yerel giriş parolası bilinmediği için açık; durum etiketleri değişmedi.
 
 ---
 
