@@ -25,7 +25,7 @@ func TestRenderModSecOverlay(t *testing.T) {
 				PathPrefix: "/admin", Reason: "scoped", Enabled: true,
 			},
 		},
-		HostDomains: map[string]string{hostID.String(): "behice.local"},
+		HostDomains: map[string][]string{hostID.String(): {"behice.local"}},
 		CRSVersion:  "4.20.0",
 		UAAllowlist: []string{"Googlebot", "MyMonitor/1.0"},
 		IPAllowlist: []string{"203.0.113.10", "10.0.0.0/8"},
@@ -90,6 +90,29 @@ func TestRenderModSecOverlayGlobalExceptionBeforeCRS(t *testing.T) {
 	}
 }
 
+func TestRenderModSecOverlayExceptionMatchesAliases(t *testing.T) {
+	hostID := uuid.New()
+	before, _, err := RenderModSecOverlays(WAFRenderInput{
+		Global: models.WAFPolicy{EngineMode: "On", ParanoiaLevel: 1, Enabled: true},
+		Exceptions: []models.WAFException{{
+			ID: uuid.New(), HostID: &hostID, RuleID: "930130", Reason: "fp", Enabled: true,
+		}},
+		HostDomains: map[string][]string{
+			hostID.String(): HostServerNames("bluediamondeu.com", []string{"www.bluediamondeu.com", "bluediamondeu.com"}),
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `SecRule REQUEST_HEADERS:Host "@rx ^(?:bluediamondeu\.com|www\.bluediamondeu\.com)(?::\d+)?$"`
+	if !strings.Contains(before, want) {
+		t.Fatalf("alias host match missing:\n%s", before)
+	}
+	if !strings.Contains(before, "ctl:ruleRemoveById=930130") {
+		t.Fatalf("exception ctl missing:\n%s", before)
+	}
+}
+
 func TestModSecMainLoadsExceptionsBeforeCRS(t *testing.T) {
 	raw, err := os.ReadFile("../../../../deploy/nginx/modsec-main.conf")
 	if err != nil {
@@ -115,7 +138,7 @@ func TestRenderModSecOverlayEnvExceptionAlsoRemovesCustomBlock(t *testing.T) {
 			ID: uuid.New(), PolicyID: polID, HostID: &hostID, RuleID: "930130",
 			PathPrefix: "/.env", Reason: "allow env path", Enabled: true,
 		}},
-		HostDomains: map[string]string{hostID.String(): "behice.local"},
+		HostDomains: map[string][]string{hostID.String(): {"behice.local"}},
 		CustomRules: CustomRulesBundle{Global: DefaultGlobalCustomRules},
 	})
 	if err != nil {

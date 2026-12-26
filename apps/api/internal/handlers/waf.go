@@ -692,10 +692,10 @@ func (h *WAFHandler) PutCustomRules(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// Resolve host domains for validation
-	domains := map[string]string{}
+	domains := map[string][]string{}
 	hosts, _ := h.Store.ListAllActiveHosts(r.Context())
 	for _, ho := range hosts {
-		domains[ho.ID.String()] = ho.PrimaryDomain
+		domains[ho.ID.String()] = nginxcfg.HostServerNames(ho.PrimaryDomain, ho.Aliases)
 	}
 	cleanHosts := map[string]string{}
 	for id, text := range body.Hosts {

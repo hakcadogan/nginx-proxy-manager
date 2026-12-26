@@ -43,7 +43,7 @@ func TestCustomRulesValidateAndRender(t *testing.T) {
 		Hosts: map[string]string{
 			"h1": `SecRule REQUEST_URI "@streq /admin" "id:1100300,phase:1,deny,status:403"`,
 		},
-	}, map[string]string{"h1": "app.example.com"})
+	}, map[string][]string{"h1": {"app.example.com"}})
 	if err != nil {
 		t.Fatal(err)
 	}

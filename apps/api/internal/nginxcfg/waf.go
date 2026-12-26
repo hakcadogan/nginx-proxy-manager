@@ -17,7 +17,7 @@ type WAFRenderInput struct {
 	Global         models.WAFPolicy
 	HostPolicy     map[string]models.WAFPolicy // host id -> policy
 	Exceptions     []models.WAFException
-	HostDomains    map[string]string // host id -> primary_domain
+	HostDomains    map[string][]string // host id -> primary_domain + aliases
 	CRSVersion     string
 	UAAllowlist    []string             // REQ-RATE-010
 	IPAllowlist    []string             // REQ-WAF-019 — REMOTE_ADDR → ctl:ruleEngine=Off
@@ -331,9 +331,9 @@ func writeExceptions(b *strings.Builder, in WAFRenderInput, disabledSet map[stri
 		if err := ValidateWAFException(e); err != nil {
 			return fmt.Errorf("exception %s: %w", e.ID, err)
 		}
-		var domain string
+		var domains []string
 		if e.HostID != nil && in.HostDomains != nil {
-			domain = in.HostDomains[e.HostID.String()]
+			domains = in.HostDomains[e.HostID.String()]
 		}
 		rem := exceptionRemoves(e, envCustomIDs)
 		ctlParts := make([]string, 0, len(rem.IDs)+len(rem.Tags))
@@ -350,7 +350,7 @@ func writeExceptions(b *strings.Builder, in WAFRenderInput, disabledSet map[stri
 			continue
 		}
 		ctl := strings.Join(ctlParts, ",")
-		scoped := domain != "" || e.PathPrefix != "" || e.Argument != ""
+		scoped := len(domains) > 0 || e.PathPrefix != "" || e.Argument != ""
 		if !scoped {
 			b.WriteString(fmt.Sprintf(
 				`SecRule REQUEST_URI "@unconditionalMatch" \
@@ -362,10 +362,10 @@ func writeExceptions(b *strings.Builder, in WAFRenderInput, disabledSet map[stri
 		// Multi-condition exceptions must use SecRule chain (comma-joined SecRule is invalid).
 		type cond struct{ target, op string }
 		conds := make([]cond, 0, 3)
-		if domain != "" {
+		if rx := HostHeaderRX(domains); rx != "" {
 			conds = append(conds, cond{
 				target: "REQUEST_HEADERS:Host",
-				op:     fmt.Sprintf(`@rx ^%s(?::\d+)?$`, regexp.QuoteMeta(domain)),
+				op:     "@rx " + rx,
 			})
 		}
 		if e.PathPrefix != "" {
@@ -412,6 +412,42 @@ func writeExceptions(b *strings.Builder, in WAFRenderInput, disabledSet map[stri
 		exID++
 	}
 	return nil
+}
+
+// HostServerNames returns the primary domain and aliases used for Host matching
+// (REQ-PROXY-011, REQ-WAF-008). Empty and duplicate names are dropped.
+func HostServerNames(primary string, aliases []string) []string {
+	seen := map[string]bool{}
+	out := make([]string, 0, 1+len(aliases))
+	add := func(name string) {
+		name = strings.ToLower(strings.TrimSpace(name))
+		if name == "" || seen[name] {
+			return
+		}
+		seen[name] = true
+		out = append(out, name)
+	}
+	add(primary)
+	for _, alias := range aliases {
+		add(alias)
+	}
+	return out
+}
+
+// HostHeaderRX matches Host against every server name, with an optional port.
+func HostHeaderRX(names []string) string {
+	names = HostServerNames("", names)
+	if len(names) == 0 {
+		return ""
+	}
+	quoted := make([]string, 0, len(names))
+	for _, name := range names {
+		quoted = append(quoted, regexp.QuoteMeta(name))
+	}
+	if len(quoted) == 1 {
+		return `^` + quoted[0] + `(?::\d+)?$`
+	}
+	return `^(?:` + strings.Join(quoted, "|") + `)(?::\d+)?$`
 }
 
 func escapeModSec(s string) string {

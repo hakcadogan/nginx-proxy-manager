@@ -121,7 +121,7 @@ func ValidateCustomRulesText(body string) error {
 }
 
 // RenderCustomRules appends global + host-scoped custom rules into the overlay.
-func RenderCustomRules(bundle CustomRulesBundle, hostDomains map[string]string) (string, error) {
+func RenderCustomRules(bundle CustomRulesBundle, hostDomains map[string][]string) (string, error) {
 	var b strings.Builder
 	global := strings.TrimSpace(bundle.Global)
 	if global != "" {
@@ -143,20 +143,21 @@ func RenderCustomRules(bundle CustomRulesBundle, hostDomains map[string]string) 
 		if err := ValidateCustomRulesText(text); err != nil {
 			return "", fmt.Errorf("host %s: %w", hostID, err)
 		}
-		domain := ""
+		var domains []string
 		if hostDomains != nil {
-			domain = hostDomains[hostID]
+			domains = hostDomains[hostID]
 		}
-		if domain == "" {
+		rx := HostHeaderRX(domains)
+		if rx == "" {
 			return "", fmt.Errorf("host %s: unknown host for custom rules", hostID)
 		}
 		markerN++
 		marker := fmt.Sprintf("END_NSP_CUSTOM_%d", markerN)
-		b.WriteString(fmt.Sprintf("# REQ-WAF-018 — custom rules host %s (%s)\n", escapeModSec(domain), hostID))
+		b.WriteString(fmt.Sprintf("# REQ-WAF-018 — custom rules host %s (%s)\n", escapeModSec(domains[0]), hostID))
 		b.WriteString(fmt.Sprintf(
-			`SecRule REQUEST_HEADERS:Host "!@rx ^%s(?::\d+)?$" \
+			`SecRule REQUEST_HEADERS:Host "!@rx %s" \
     "id:%d,phase:1,pass,nolog,t:none,skipAfter:%s"`+"\n",
-			regexp.QuoteMeta(domain), 1100000+markerN, marker))
+			rx, 1100000+markerN, marker))
 		b.WriteString(text)
 		if !strings.HasSuffix(text, "\n") {
 			b.WriteByte('\n')

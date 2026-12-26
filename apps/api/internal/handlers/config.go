@@ -151,9 +151,9 @@ func (h *ConfigHandler) buildWAFInput(ctx context.Context) (*nginxcfg.WAFRenderI
 	if err != nil {
 		return nil, err
 	}
-	domains := map[string]string{}
+	domains := map[string][]string{}
 	for _, ho := range hosts {
-		domains[ho.ID.String()] = ho.PrimaryDomain
+		domains[ho.ID.String()] = nginxcfg.HostServerNames(ho.PrimaryDomain, ho.Aliases)
 	}
 	uaRaw, _ := h.Store.GetSetting(ctx, settingUAAllowlist)
 	ipRaw, _ := h.Store.GetSetting(ctx, settingIPAllowlist)
