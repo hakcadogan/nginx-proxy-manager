@@ -120,7 +120,7 @@ Upstream değişiklikleri conf regenerate + reload gerektirir.
 ## 7. WAF mimarisi
 
 - Nginx imajı: ModSecurity v3 + `ngx_http_modsecurity_module` (sürüm pin).
-- OWASP CRS: dosya volume’da; paranoia ve exclusions DB’den üretilen overlay conf.
+- OWASP CRS: dosya volume’da; paranoia DB’den üretilen overlay conf. Panel istisnaları `overlay-before.conf` ile CRS kurallarından önce ve CRS’den küçük kural kimliğiyle yüklenir (`ctl:ruleRemoveById`). Katalog `SecRuleRemoveById` ve özel kurallar CRS sonrasındaki `overlay.conf` içindedir.
 - Modlar: `DetectionOnly` vs `On` (blocking).
 - Audit log → parser → `security_events` (maskeleme ile).
 - IP allowlist (`data`/settings → `modsec/ip-allowlist.txt`): `REMOTE_ADDR` eşleşince `ctl:ruleEngine=Off` (CRS bypass; IDS deny ayrı).

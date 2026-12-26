@@ -520,10 +520,19 @@ func (h *WAFHandler) modsecDir() string {
 }
 
 func WriteWAFOverlay(dir string, content string) error {
+	return writeModSecFile(dir, "overlay.conf", content)
+}
+
+// WriteWAFOverlayBefore writes exclusions included before CRS rules (REQ-WAF-007/008).
+func WriteWAFOverlayBefore(dir string, content string) error {
+	return writeModSecFile(dir, "overlay-before.conf", content)
+}
+
+func writeModSecFile(dir, name, content string) error {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}
-	path := filepath.Join(dir, "overlay.conf")
+	path := filepath.Join(dir, name)
 	tmp := path + ".tmp"
 	if err := os.WriteFile(tmp, []byte(content), 0o644); err != nil {
 		return err

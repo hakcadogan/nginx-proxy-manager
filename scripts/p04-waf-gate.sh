@@ -117,7 +117,8 @@ RULE=942100
 EX=$(api POST /api/v1/waf/exceptions -d "{\"policy_id\":\"$POLICY_ID\",\"rule_id\":\"$RULE\",\"path_prefix\":\"/\",\"reason\":\"gate fp tune\"}")
 echo "$EX" | grep -q "$RULE"
 api POST /api/v1/config/apply -d '{}' | grep -q '"ok":true'
-docker exec nsp-nginx-1 grep -q "ruleRemoveById=$RULE\|SecRuleRemoveById $RULE" /var/lib/nsp/modsec/overlay.conf
+docker exec nsp-nginx-1 grep -q "ruleRemoveById=$RULE" /var/lib/nsp/modsec/overlay-before.conf
+docker exec nsp-nginx-1 grep -q 'overlay-before.conf' /etc/nginx/modsec/main.conf
 
 echo "== events API + mask unit already covered (REQ-WAF-009/010) =="
 # Inject a synthetic masked event via API is not available; ingest may have entries after attacks

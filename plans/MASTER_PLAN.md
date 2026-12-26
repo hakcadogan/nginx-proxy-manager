@@ -141,4 +141,6 @@ Kodlamaya geçiş: **kullanıcı onayı sonrası** ve yalnızca aktif aşama.
 | 2026-12-26 | REQ-UI-014/REQ-FW-005: firewall kural formunda ve listesinde hedef (tümü/CIDR/IP grubu). Tarayıcı smoke giriş engeli nedeniyle açık |
 | 2026-12-26 | REQ-UI-014/REQ-FW-005: kaynak port; kural formu iki satır (üst: aksiyon/yön/protokol/öncelik). Tarayıcı smoke giriş engeli nedeniyle açık |
 | 2026-12-26 | REQ-UI-014: kural düzenle forma kaydırır; pasif kurallar kırmızı; kayıt sonrası Uygula uyarısı |
+| 2026-12-26 | REQ-WAF-010/REQ-OBS-002: panel JWT maskesi gerçek compact token yapısına daraltıldı; üç parçalı host ve dosya adları görünür kalır |
+| 2026-12-26 | REQ-WAF-007/REQ-WAF-008: panel istisnaları CRS öncesinde ve CRS’den küçük kural kimliğiyle yüklenir; 930130 phase 1 istisnası kuraldan önce çalışır |
 | 2026-10-23 | REQ-LB-008: elle disable (`admin_disabled`) health probe ile geri açılmaz |

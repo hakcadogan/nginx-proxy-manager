@@ -1,6 +1,7 @@
 package nginxcfg
 
 import (
+	"os"
 	"strings"
 	"testing"
 
@@ -11,7 +12,7 @@ import (
 func TestRenderModSecOverlay(t *testing.T) {
 	polID := uuid.New()
 	hostID := uuid.New()
-	out, err := RenderModSecOverlay(WAFRenderInput{
+	before, after, err := RenderModSecOverlays(WAFRenderInput{
 		Global: models.WAFPolicy{
 			EngineMode: "DetectionOnly", ParanoiaLevel: 2, AuditRelevantOnly: true, Enabled: true,
 		},
@@ -46,23 +47,67 @@ func TestRenderModSecOverlay(t *testing.T) {
 		"id:1000090",
 		"skipAfter:END_NSP_BAD_BOT",
 		"SecMarker END_NSP_BAD_BOT",
+	} {
+		if !strings.Contains(after, want) {
+			t.Fatalf("missing %q in after overlay:\n%s", want, after)
+		}
+	}
+	for _, want := range []string{
 		"ctl:ruleRemoveById=942100",
 		"/api/legacy",
 		`SecRule REQUEST_HEADERS:Host "@rx ^behice\.local(?::\d+)?$"`,
-		`"id:1001001,phase:1,pass,nolog,chain"`,
+		`"id:12001,phase:1,pass,nolog,chain"`,
 		`SecRule REQUEST_URI "@beginsWith /admin"`,
 		`ctl:ruleRemoveById=1100200`,
 	} {
-		if !strings.Contains(out, want) {
-			t.Fatalf("missing %q in:\n%s", want, out)
+		if !strings.Contains(before, want) {
+			t.Fatalf("missing %q in before overlay:\n%s", want, before)
 		}
+	}
+	if strings.Contains(after, "ctl:ruleRemoveById=") {
+		t.Fatalf("exceptions must not load after CRS:\n%s", after)
+	}
+}
+
+func TestRenderModSecOverlayGlobalExceptionBeforeCRS(t *testing.T) {
+	before, after, err := RenderModSecOverlays(WAFRenderInput{
+		Global: models.WAFPolicy{EngineMode: "On", ParanoiaLevel: 1, Enabled: true},
+		Exceptions: []models.WAFException{{
+			ID: uuid.New(), RuleID: "930130", Reason: "fp", Enabled: true,
+		}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(before, `SecRule REQUEST_URI "@unconditionalMatch"`) || !strings.Contains(before, "ctl:ruleRemoveById=930130") {
+		t.Fatalf("global exception missing from before overlay:\n%s", before)
+	}
+	if !strings.Contains(before, "id:12000,phase:1,pass,nolog") {
+		t.Fatalf("exception id must stay below CRS ids:\n%s", before)
+	}
+	if strings.Contains(after, "930130") || strings.Contains(before, "SecRuleRemoveById 930130") {
+		t.Fatalf("global exception must be a pre-CRS ctl rule\nbefore:\n%s\nafter:\n%s", before, after)
+	}
+}
+
+func TestModSecMainLoadsExceptionsBeforeCRS(t *testing.T) {
+	raw, err := os.ReadFile("../../../../deploy/nginx/modsec-main.conf")
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(raw)
+	before := strings.Index(text, "overlay-before.conf")
+	crs := strings.Index(text, "rules/*.conf")
+	after := strings.Index(text, "/var/lib/nsp/modsec/overlay.conf")
+	if before < 0 || crs < 0 || after < 0 || !(before < crs && crs < after) {
+		t.Fatalf("exception overlay must load before CRS rules:\n%s", text)
 	}
 }
 
 func TestRenderModSecOverlayEnvExceptionAlsoRemovesCustomBlock(t *testing.T) {
 	polID := uuid.New()
 	hostID := uuid.New()
-	out, err := RenderModSecOverlay(WAFRenderInput{
+	before, after, err := RenderModSecOverlays(WAFRenderInput{
 		Global: models.WAFPolicy{
 			EngineMode: "On", ParanoiaLevel: 1, AuditRelevantOnly: true, Enabled: true,
 		},
@@ -81,15 +126,17 @@ func TestRenderModSecOverlayEnvExceptionAlsoRemovesCustomBlock(t *testing.T) {
 		`ctl:ruleRemoveByTag=nsp/block-dotenv`,
 		`ctl:ruleRemoveById=1100500`, // discovered from custom snippet, not a hardcoded constant path
 		`@beginsWith /.env`,
-		`tag:'nsp/block-dotenv'`,
 	} {
-		if !strings.Contains(out, want) {
-			t.Fatalf("missing %q in:\n%s", want, out)
+		if !strings.Contains(before, want) {
+			t.Fatalf("missing %q in before overlay:\n%s", want, before)
 		}
 	}
-	if strings.Contains(out, `REQUEST_URI "@beginsWith`) && strings.Contains(out, `Host "@rx`) {
+	if !strings.Contains(after, `tag:'nsp/block-dotenv'`) {
+		t.Fatalf("custom rule missing from after overlay:\n%s", after)
+	}
+	if strings.Contains(before, `REQUEST_URI "@beginsWith`) && strings.Contains(before, `Host "@rx`) {
 		// must not join two SecRule targets with a comma on one line
-		for _, line := range strings.Split(out, "\n") {
+		for _, line := range strings.Split(before, "\n") {
 			if strings.Contains(line, "SecRule") && strings.Contains(line, "REQUEST_HEADERS:Host") && strings.Contains(line, "REQUEST_URI") {
 				t.Fatalf("invalid comma-joined SecRule: %s", line)
 			}

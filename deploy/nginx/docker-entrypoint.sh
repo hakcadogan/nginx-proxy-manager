@@ -50,6 +50,9 @@ fi
 if [ ! -f /var/lib/nsp/modsec/overlay.conf ]; then
   printf '%s\n' '# nsp overlay' > /var/lib/nsp/modsec/overlay.conf
 fi
+if [ ! -f /var/lib/nsp/modsec/overlay-before.conf ]; then
+  printf '%s\n' '# nsp overlay before CRS' > /var/lib/nsp/modsec/overlay-before.conf
+fi
 if [ ! -f /var/lib/nsp/modsec/ua-allowlist.txt ]; then
   printf '%s\n' '# nsp ua allowlist (REQ-RATE-010)' > /var/lib/nsp/modsec/ua-allowlist.txt
 fi

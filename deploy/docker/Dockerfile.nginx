@@ -34,6 +34,7 @@ COPY deploy/nginx/docker-entrypoint.sh /docker-entrypoint-nsp.sh
 COPY deploy/nginx/baseline.conf /etc/nginx/nginx.conf
 RUN chmod +x /docker-entrypoint-nsp.sh \
     && printf '%s\n' '# generated overlay placeholder' > /var/lib/nsp/modsec/overlay.conf \
+    && printf '%s\n' '# generated overlay before CRS placeholder' > /var/lib/nsp/modsec/overlay-before.conf \
     && printf '%s\n' '# ua allowlist placeholder' > /var/lib/nsp/modsec/ua-allowlist.txt \
     && cp /etc/nginx/modsec/crs-rules-catalog.json /var/lib/nsp/modsec/crs-rules-catalog.json \
     && mkdir -p /data/nginx/error_pages \

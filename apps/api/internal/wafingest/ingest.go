@@ -91,7 +91,7 @@ func parseAuditLine(line string) (models.SecurityEvent, bool) {
 	}
 
 	ev := models.SecurityEvent{Source: "waf"}
-	// Host/domain + client_ip before MaskMap — dotted values can match JWT-like redaction.
+	// Host/domain + client_ip are copied before MaskMap so identity fields stay intact.
 	if tx, ok := raw["transaction"].(map[string]any); ok {
 		if v, ok := tx["client_ip"].(string); ok {
 			ev.ClientIP = v

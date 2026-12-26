@@ -84,4 +84,4 @@ WAF kritik REQ `VERIFIED` (`scripts/p04-waf-gate.sh`) → P05 için kullanıcı 
 
 ## 10. İmaj migration notu (P01→P04)
 
-`deploy/docker/Dockerfile.nginx` artık `owasp/modsecurity-crs:4.32.0-nginx-alpine-202612220412` tabanlıdır (pin). Compose recreate: `docker compose up -d --build nginx`. CRS `/opt/owasp-crs`, overlay `/var/lib/nsp/modsec/overlay.conf`, motor dosyaları `engine-{DetectionOnly,On,Off}.conf`. 4.20.0 → 4.32.0 geçişinde katalog `scripts/gen_crs_catalog.py` ile yenilendi.
+`deploy/docker/Dockerfile.nginx` artık `owasp/modsecurity-crs:4.32.0-nginx-alpine-202612220412` tabanlıdır (pin). Compose recreate: `docker compose up -d --build nginx`. CRS `/opt/owasp-crs`, istisna overlay `/var/lib/nsp/modsec/overlay-before.conf` (CRS öncesi), overlay `/var/lib/nsp/modsec/overlay.conf` (CRS sonrası), motor dosyaları `engine-{DetectionOnly,On,Off}.conf`. 4.20.0 → 4.32.0 geçişinde katalog `scripts/gen_crs_catalog.py` ile yenilendi.

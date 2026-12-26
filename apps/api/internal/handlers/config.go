@@ -78,9 +78,12 @@ func (h *ConfigHandler) renderDesired(ctx context.Context) (string, string, erro
 	if err != nil {
 		return "", "", err
 	}
-	overlay, err := nginxcfg.RenderModSecOverlay(*wafIn)
+	before, overlay, err := nginxcfg.RenderModSecOverlays(*wafIn)
 	if err != nil {
 		return "", "", err
+	}
+	if err := WriteWAFOverlayBefore(h.Cfg.ModsecDir, before); err != nil {
+		return "", "", fmt.Errorf("write waf overlay before crs: %w", err)
 	}
 	if err := WriteWAFOverlay(h.Cfg.ModsecDir, overlay); err != nil {
 		return "", "", fmt.Errorf("write waf overlay: %w", err)

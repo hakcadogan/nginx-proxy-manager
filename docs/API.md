@@ -211,5 +211,5 @@ Host `firewall-agent` (Compose dışı): `GET /health`, `GET /v1/status`, `GET /
 - OpenAPI CI’da source of truth olacak; bu markdown saparsa OpenAPI kazanır (güncelleme zorunlu).
 - P01 bitmeden P02+ endpoint’leri stub olarak “tamamlandı” sayılmaz.
 - **P03 LB:** Host’a `upstream_id` bağlanınca tekil `upstream_host` yerine pool render edilir. Aktif health (REQ-LB-008) Plus `health_check` değildir — API worker probe eder, üyeyi `down` işaretler ve throttled apply yapar. Drain → nginx `down`. Metadata/localhost hedefler reddedilir.
-- **P04 WAF:** Varsayılan global politika `DetectionOnly`. Blocking = `engine-On.conf`. Exception’lar auditlenir; olay payload’ları maskelenir. Plus `health_check` yok; ModSec audit JSON → `security_events`.
+- **P04 WAF:** Varsayılan global politika `DetectionOnly`. Blocking = `engine-On.conf`. Exception’lar auditlenir ve CRS öncesinde yüklenir; olay payload’ları maskelenir. JWT maskesi imzalı compact token yapısına bakar; üç parçalı host veya dosya adı maskelenmez. Plus `health_check` yok; ModSec audit JSON → `security_events`.
 - **P05 IDS:** Bouncer = kontrol düzlemi nginx deny sync (Lua/firewall yok). LAPI host’a publish edilmez. Fail-closed varsayılan. Birleşik olaylar: `GET /security-events?source=waf|crowdsec`.
