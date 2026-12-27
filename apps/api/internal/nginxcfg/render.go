@@ -43,26 +43,27 @@ type RenderInput struct {
 }
 
 var (
-	domainRe   = regexp.MustCompile(`(?i)^(\*\.)?([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$|^localhost$|^(\d{1,3}\.){3}\d{1,3}$`)
-	hostRe     = regexp.MustCompile(`(?i)^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)*[a-z0-9-]{1,63}$|^(\d{1,3}\.){3}\d{1,3}$|^\[?[0-9a-f:]+\]?$`)
-	pathRe     = regexp.MustCompile(`^/[A-Za-z0-9._~!$&'()*+,;=:@%/-]*$`)
-	headerRe   = regexp.MustCompile(`(?i)^[A-Za-z0-9-]+$`)
-	timeoutRe  = regexp.MustCompile(`^[0-9]+(ms|s|m)$`)
-	hashKeyRe  = regexp.MustCompile(`^\$[A-Za-z0-9_]+$`)
-	algoValid  = map[string]bool{
+	domainRe  = regexp.MustCompile(`(?i)^(\*\.)?([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$|^localhost$|^(\d{1,3}\.){3}\d{1,3}$`)
+	hostRe    = regexp.MustCompile(`(?i)^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)*[a-z0-9-]{1,63}$|^(\d{1,3}\.){3}\d{1,3}$|^\[?[0-9a-f:]+\]?$`)
+	pathRe    = regexp.MustCompile(`^/[A-Za-z0-9._~!$&'()*+,;=:@%/-]*$`)
+	headerRe  = regexp.MustCompile(`(?i)^[A-Za-z0-9-]+$`)
+	timeoutRe = regexp.MustCompile(`^[0-9]+(ms|s|m)$`)
+	hashKeyRe = regexp.MustCompile(`^\$[A-Za-z0-9_]+$`)
+	algoValid = map[string]bool{
 		"round_robin": true, "weighted_round_robin": true, "least_conn": true,
 		"ip_hash": true, "hash": true, "hash_consistent": true,
 	}
 )
 
 // NPM-style paths (REQ-OPS-002, REQ-OBS-002, REQ-PROXY-021):
-//   /data/logs/nginx/...          host-mounted access/error logs
-//   /data/nginx/proxy_host/*.conf generated per-host servers
-//   /data/nginx/custom/<name>.conf  NPM named includes (allowlist only; no UI)
+//
+//	/data/logs/nginx/...          host-mounted access/error logs
+//	/data/nginx/proxy_host/*.conf generated per-host servers
+//	/data/nginx/custom/<name>.conf  NPM named includes (allowlist only; no UI)
 const (
 	LogDir             = "/data/logs/nginx"
-	ProxyHostLogDir    = "/data/logs/nginx/proxy_host"        // access logs
-	ProxyHostErrLogDir = "/data/logs/nginx/proxy_host_error"  // per-host error logs (separate from access globs)
+	ProxyHostLogDir    = "/data/logs/nginx/proxy_host"       // access logs
+	ProxyHostErrLogDir = "/data/logs/nginx/proxy_host_error" // per-host error logs (separate from access globs)
 	ProxyHostDir       = "/data/nginx/proxy_host"
 	CustomConfDir      = "/data/nginx/custom"
 	ProxyHostGlob      = "/data/nginx/proxy_host/*.conf"
@@ -272,6 +273,40 @@ const proxyLocationsTemplate = `
 {{end}}
 {{end}}
         }
+{{range .StaticLocations}}
+        location ~* {{.Regex}} {
+{{if .LimitReqZone}}
+{{if gt .Burst 0}}
+            limit_req zone={{.LimitReqZone}} burst={{.Burst}} nodelay;
+{{else}}
+            limit_req zone={{.LimitReqZone}};
+{{end}}
+            limit_conn {{.LimitConnZone}} {{.ConnLimit}};
+{{end}}
+            proxy_pass {{$.ProxyPass}};
+            proxy_http_version 1.1;
+            proxy_intercept_errors on;
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto $scheme;
+            proxy_connect_timeout {{$.ConnectTimeout}};
+            proxy_send_timeout {{$.SendTimeout}};
+            proxy_read_timeout {{$.ReadTimeout}};
+{{$.NextUpstream}}{{if $.HTTPSUpstream}}
+            proxy_ssl_server_name on;
+{{if $.SNI}}
+            proxy_ssl_name {{$.SNI}};
+{{end}}
+{{end}}
+{{range $.HeaderAdds}}
+            proxy_set_header {{.Name}} {{.Value}};
+{{end}}
+{{range $.HeaderRemoves}}
+            proxy_hide_header {{.}};
+{{end}}
+        }
+{{end}}
 {{range .ExtraLocations}}
         location {{.Path}} {
 {{.MethodGuard}}{{if .LimitReqZone}}
@@ -313,6 +348,14 @@ type extraLoc struct {
 	ConnLimit     int
 }
 
+type staticLoc struct {
+	Regex         string
+	LimitReqZone  string
+	LimitConnZone string
+	Burst         int
+	ConnLimit     int
+}
+
 type serverView struct {
 	ServerNames       string
 	LogName           string
@@ -345,6 +388,7 @@ type serverView struct {
 	HeaderAdds        []headerAdd
 	HeaderRemoves     []string
 	ExtraLocations    []extraLoc
+	StaticLocations   []staticLoc
 	ConnectTimeout    string
 	SendTimeout       string
 	ReadTimeout       string
@@ -399,6 +443,10 @@ func NormalizeHostFields(h *models.ProxyHost) {
 		h.HSTSPreload = false
 	} else if h.HSTSPreload {
 		h.HSTSIncludeSubdomains = true
+	}
+	h.StaticRatePaths = NormalizeStaticRatePaths(h.StaticRatePaths)
+	if h.StaticRateLimitProfileID != nil && *h.StaticRateLimitProfileID == uuid.Nil {
+		h.StaticRateLimitProfileID = nil
 	}
 }
 
@@ -511,6 +559,9 @@ func ValidateHost(h models.ProxyHost) error {
 				return fmt.Errorf("location %s: invalid rate_limit_profile_id", loc.Path)
 			}
 		}
+	}
+	if err := ValidateStaticRate(h); err != nil {
+		return err
 	}
 	return nil
 }
@@ -813,7 +864,7 @@ func RenderAll(in RenderInput) (RenderBundle, error) {
 			NextUpstream:      nextUp,
 			HTTPSUpstream:     httpsUp && !grpc,
 			SNI:               escapeNginxString(sni),
-			MethodGuard: RenderMethodGuard(h.AllowedMethods, "        "),
+			MethodGuard:       RenderMethodGuard(h.AllowedMethods, "        "),
 		}
 		if in.WAF != nil {
 			var hostPol *models.WAFPolicy
@@ -888,6 +939,24 @@ func RenderAll(in RenderInput) (RenderBundle, error) {
 				}
 			}
 			sv.ExtraLocations = append(sv.ExtraLocations, el)
+		}
+		if ipRateOK && hostUsesStaticRate(h) {
+			if p, ok := in.Profiles[staticProfileID(h)]; ok {
+				zname, cname := ensureZone(p)
+				for _, prefix := range NormalizeStaticRatePaths(h.StaticRatePaths) {
+					sv.StaticLocations = append(sv.StaticLocations, staticLoc{
+						Regex:         staticRateRegex(prefix),
+						LimitReqZone:  zname,
+						LimitConnZone: cname,
+						Burst:         p.Burst,
+						ConnLimit:     p.ConnectionsPerIP,
+					})
+				}
+				ra := NormalizeRetryAfterSeconds(p.RetryAfterSeconds, p.RequestsPerSecond)
+				if ra > retryAfter {
+					retryAfter = ra
+				}
+			}
 		}
 		sv.ErrorPages = ErrorPagesSnippetOpts("        ", retryAfter)
 		if h.AccessListID != nil {

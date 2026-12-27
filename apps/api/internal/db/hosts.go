@@ -25,6 +25,7 @@ COALESCE(client_max_body_size,'10m'),
 COALESCE(connect_timeout,'5s'), COALESCE(send_timeout,'60s'), COALESCE(read_timeout,'60s'),
 COALESCE(proxy_protocol,'http'),
 COALESCE(allowed_methods,'[]'::jsonb),
+static_rate_limit_profile_id, COALESCE(static_rate_paths,'{}'),
 created_at, updated_at`
 
 type scannable interface {
@@ -53,6 +54,9 @@ func applyHostDefaults(h *models.ProxyHost) {
 	if h.AccessLogFormat == "" {
 		h.AccessLogFormat = "main"
 	}
+	if h.StaticRatePaths == nil {
+		h.StaticRatePaths = []string{}
+	}
 	// Zero-value bools for create: default listen both + http2 on unless explicitly set via JSON
 }
 
@@ -68,6 +72,7 @@ func scanHost(row scannable) (models.ProxyHost, error) {
 		&h.ListenHTTP, &h.ListenHTTPS, &h.HTTP2, &h.ClientMaxBodySize,
 		&h.ConnectTimeout, &h.SendTimeout, &h.ReadTimeout, &h.ProxyProtocol,
 		&methods,
+		&h.StaticRateLimitProfileID, &h.StaticRatePaths,
 		&h.CreatedAt, &h.UpdatedAt,
 	)
 	if err != nil {
@@ -93,6 +98,9 @@ func scanHost(row scannable) (models.ProxyHost, error) {
 	}
 	if h.AllowedMethods == nil {
 		h.AllowedMethods = []string{}
+	}
+	if h.StaticRatePaths == nil {
+		h.StaticRatePaths = []string{}
 	}
 	applyHostDefaults(&h)
 	return h, nil
@@ -182,8 +190,9 @@ func (s *Store) CreateHost(ctx context.Context, h models.ProxyHost) (models.Prox
 			custom_headers, locations, rate_limit_profile_id, access_list_id, certificate_id, upstream_id, waf_enabled,
 			hsts_max_age, hsts_include_subdomains, hsts_preload, nosniff,
 			listen_http, listen_https, http2, client_max_body_size,
-			connect_timeout, send_timeout, read_timeout, proxy_protocol, allowed_methods
-		) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32)
+			connect_timeout, send_timeout, read_timeout, proxy_protocol, allowed_methods,
+			static_rate_limit_profile_id, static_rate_paths
+		) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33,$34)
 		RETURNING `+hostSelectCols,
 		h.PrimaryDomain, h.Aliases, h.UpstreamScheme, h.UpstreamHost, h.UpstreamPort,
 		h.PathPrefix, h.Enabled, h.ForceHTTPS, h.WebsocketSupport, h.AccessLogEnabled, h.AccessLogFormat,
@@ -192,6 +201,7 @@ func (s *Store) CreateHost(ctx context.Context, h models.ProxyHost) (models.Prox
 		h.HSTSMaxAge, h.HSTSIncludeSubdomains, h.HSTSPreload, h.Nosniff,
 		h.ListenHTTP, h.ListenHTTPS, h.HTTP2, h.ClientMaxBodySize,
 		h.ConnectTimeout, h.SendTimeout, h.ReadTimeout, h.ProxyProtocol, methods,
+		h.StaticRateLimitProfileID, h.StaticRatePaths,
 	)
 	return scanHost(row)
 }
@@ -209,7 +219,8 @@ func (s *Store) UpdateHost(ctx context.Context, h models.ProxyHost) (models.Prox
 			custom_headers=$14, locations=$15, rate_limit_profile_id=$16, access_list_id=$17, certificate_id=$18, upstream_id=$19, waf_enabled=$20,
 			hsts_max_age=$21, hsts_include_subdomains=$22, hsts_preload=$23, nosniff=$24,
 			listen_http=$25, listen_https=$26, http2=$27, client_max_body_size=$28,
-			connect_timeout=$29, send_timeout=$30, read_timeout=$31, proxy_protocol=$32, allowed_methods=$33, updated_at=now()
+			connect_timeout=$29, send_timeout=$30, read_timeout=$31, proxy_protocol=$32, allowed_methods=$33,
+			static_rate_limit_profile_id=$34, static_rate_paths=$35, updated_at=now()
 		WHERE id=$1 AND deleted_at IS NULL
 		RETURNING `+hostSelectCols,
 		h.ID, h.PrimaryDomain, h.Aliases, h.UpstreamScheme, h.UpstreamHost, h.UpstreamPort,
@@ -219,6 +230,7 @@ func (s *Store) UpdateHost(ctx context.Context, h models.ProxyHost) (models.Prox
 		h.HSTSMaxAge, h.HSTSIncludeSubdomains, h.HSTSPreload, h.Nosniff,
 		h.ListenHTTP, h.ListenHTTPS, h.HTTP2, h.ClientMaxBodySize,
 		h.ConnectTimeout, h.SendTimeout, h.ReadTimeout, h.ProxyProtocol, methods,
+		h.StaticRateLimitProfileID, h.StaticRatePaths,
 	)
 	out, err := scanHost(row)
 	if errors.Is(err, pgx.ErrNoRows) {

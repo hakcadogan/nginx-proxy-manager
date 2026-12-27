@@ -3,7 +3,7 @@
 **Versiyon:** 1.1.0  
 **Durum:** Planlama (P07 firewall planlandı; uygulama onayı bekliyor)  
 **Son güncelleme:** 2026-12-24  
-**Toplam gereksinim:** 167
+**Toplam gereksinim:** 168
 
 Bu belge proje kapsamının **tek kaynağıdır**. Her gereksinimin benzersiz ID’si, aşaması, modülü, bağımlılığı, kabul kriteri ve doğrulama testi vardır. Hiçbir gereksinim plansız bırakılmaz.
 
@@ -198,8 +198,11 @@ Bu belge proje kapsamının **tek kaynağıdır**. Her gereksinimin benzersiz ID
 | REQ-RATE-008 | IP rate yalnızca trusted proxy ile | P01 | rate | REQ-PROXY-014, REQ-RATE-001 | VERIFIED | Trusted proxy yoksa limit_req yok | Unit test |
 | REQ-RATE-009 | Rate profil CRUD API/UI | P01 | rate | REQ-RATE-003 | VERIFIED | Oluştur/güncelle/sil | API smoke |
 | REQ-RATE-010 | User-Agent allowlist (iyi bot / izleme) | P04 | rate | REQ-RATE-004 | VERIFIED | Allowlist UA, bad-bot kuralını (1000100) atlar; serbest regex yok | Unit + apply smoke |
+| REQ-RATE-011 | Statik ve dinamik istekler için ayrı rate limit | P07 | rate | REQ-RATE-003, REQ-RATE-008 | IMPLEMENTED | Host’ta statik profil + yol listesi; istek hem yol altında hem izinli uzantıda ise statik kova, değilse dinamik kova | Config unit |
 
 **Teknik not (UA allowlist):** Desenler `@pmFromFile` substring eşleşmesi (ModSec). CrowdSec IP ban’ını kaldırmaz — tarayıcı botları için gerekirse IDS allowlist (IP) ayrı kullanılır.
+
+**Teknik not (statik rate, REQ-RATE-011):** Host dinamik profili HTML/PHP/API isteklerini sayar. Statik profil yalnızca host’ta yazılan yol öneklerinin altında ve `css|js|mjs|map|jpg|jpeg|png|gif|webp|avif|svg|ico|woff|woff2|ttf|otf` uzantılı istekleri sayar. `/` tek başına statik yol olamaz; `/login.php/.css` dinamik kovada kalır. Login/register sıkı limiti mevcut location profiliyle verilir. Trusted proxy yoksa iki limit de yazılmaz.
 
 ---
 

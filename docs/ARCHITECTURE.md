@@ -141,6 +141,7 @@ Upstream değişiklikleri conf regenerate + reload gerektirir.
 
 - `users`, `roles`, `permissions`, `sessions`
 - `proxy_hosts`, `locations`, `upstreams`, `upstream_members`
+- Host rate: dinamik profil tüm eşleşmeyen istekleri sayar; statik profil yalnızca tanımlı yol + uzantı için ayrı `limit_req` bölgesi kullanır (`REQ-RATE-011`).
 - `access_lists`, `access_list_items` (NPM-style; host `access_list_id`)
 - `certificates`, `certificate_bindings`
 - `waf_policies`, `waf_exceptions`, `security_events`

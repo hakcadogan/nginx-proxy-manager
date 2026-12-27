@@ -124,6 +124,55 @@ func TestRateLimitBurstZeroOmitsBurstParam(t *testing.T) {
 	}
 }
 
+func TestStaticRateUsesSeparateZone(t *testing.T) {
+	dynID := uuid.New()
+	staticID := uuid.New()
+	in := RenderInput{
+		TrustedProxies: "10.0.0.0/8",
+		Hosts: []models.ProxyHost{{
+			PrimaryDomain: "shop.example.com", UpstreamScheme: "http",
+			UpstreamHost: "backend.internal", UpstreamPort: 8080, PathPrefix: "/", Enabled: true,
+			ListenHTTP: true, RateLimitProfileID: &dynID,
+			StaticRateLimitProfileID: &staticID, StaticRatePaths: []string{"/media"},
+		}},
+		Profiles: map[string]models.RateLimitProfile{
+			dynID.String():    {Name: "dynamic", RequestsPerSecond: 10, Burst: 40, ConnectionsPerIP: 20},
+			staticID.String(): {Name: "static", RequestsPerSecond: 60, Burst: 120, ConnectionsPerIP: 40},
+		},
+	}
+	out, _, err := Render(in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out, "limit_req zone=rl_dynamic burst=40 nodelay;") {
+		t.Fatalf("dynamic zone missing:\n%s", out)
+	}
+	if !strings.Contains(out, `location ~* ^/media/.+\.(?:css|js|mjs|map|jpg|jpeg|png|gif|webp|avif|svg|ico|woff|woff2|ttf|otf)$`) {
+		t.Fatalf("static location missing:\n%s", out)
+	}
+	if !strings.Contains(out, "limit_req zone=rl_static burst=120 nodelay;") {
+		t.Fatalf("static zone missing:\n%s", out)
+	}
+	if strings.Contains(out, `location ~* ^/.+\.`) {
+		t.Fatal("static match must stay under the declared path")
+	}
+}
+
+func TestStaticRateRequiresPathAndProfile(t *testing.T) {
+	id := uuid.New()
+	err := ValidateHost(models.ProxyHost{
+		PrimaryDomain: "shop.example.com", UpstreamScheme: "http",
+		UpstreamHost: "backend.internal", UpstreamPort: 80, PathPrefix: "/",
+		StaticRateLimitProfileID: &id,
+	})
+	if err == nil {
+		t.Fatal("expected static profile without paths to fail")
+	}
+	if err := ValidateStaticRate(models.ProxyHost{StaticRateLimitProfileID: &id, StaticRatePaths: []string{"/"}}); err == nil {
+		t.Fatal("expected bare / to fail")
+	}
+}
+
 func TestRateLimitSkippedWithoutTrustedProxies(t *testing.T) {
 	profileID := uuid.New()
 	in := RenderInput{

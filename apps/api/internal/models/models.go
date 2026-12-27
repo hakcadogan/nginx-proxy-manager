@@ -57,41 +57,43 @@ type LocationRule struct {
 }
 
 type ProxyHost struct {
-	ID                    uuid.UUID      `json:"id"`
-	PrimaryDomain         string         `json:"primary_domain"`
-	Aliases               []string       `json:"aliases"`
-	UpstreamScheme        string         `json:"upstream_scheme"`
-	UpstreamHost          string         `json:"upstream_host"`
-	UpstreamPort          int            `json:"upstream_port"`
-	PathPrefix            string         `json:"path_prefix"`
-	Enabled               bool           `json:"enabled"`
-	ForceHTTPS            bool           `json:"force_https"`
-	WebsocketSupport      bool           `json:"websocket_support"`
-	AccessLogEnabled      bool           `json:"access_log_enabled"`
-	AccessLogFormat       string         `json:"access_log_format"` // main|combined|detailed|json
-	ErrorLogEnabled       bool           `json:"error_log_enabled"`
-	CustomHeaders         []HeaderRule   `json:"custom_headers"`
-	Locations             []LocationRule `json:"locations"`
-	RateLimitProfileID    *uuid.UUID     `json:"rate_limit_profile_id,omitempty"`
-	AccessListID          *uuid.UUID     `json:"access_list_id,omitempty"`
-	CertificateID         *uuid.UUID     `json:"certificate_id,omitempty"`
-	UpstreamID            *uuid.UUID     `json:"upstream_id,omitempty"`
-	WAFEnabled            bool           `json:"waf_enabled"`
-	HSTSMaxAge            int            `json:"hsts_max_age"` // seconds; 0 = off (REQ-PROXY-013)
-	HSTSIncludeSubdomains bool           `json:"hsts_include_subdomains"`
-	HSTSPreload           bool           `json:"hsts_preload"`
-	Nosniff               bool           `json:"nosniff"` // X-Content-Type-Options: nosniff
-	ListenHTTP            bool           `json:"listen_http"`
-	ListenHTTPS           bool           `json:"listen_https"`
-	HTTP2                 bool           `json:"http2"`
-	ClientMaxBodySize     string         `json:"client_max_body_size"`
-	ConnectTimeout        string         `json:"connect_timeout"`
-	SendTimeout           string         `json:"send_timeout"`
-	ReadTimeout           string         `json:"read_timeout"`
-	ProxyProtocol         string         `json:"proxy_protocol"`            // http | grpc
-	AllowedMethods        []string       `json:"allowed_methods,omitempty"` // empty = all methods
-	CreatedAt             time.Time      `json:"created_at"`
-	UpdatedAt             time.Time      `json:"updated_at"`
+	ID                       uuid.UUID      `json:"id"`
+	PrimaryDomain            string         `json:"primary_domain"`
+	Aliases                  []string       `json:"aliases"`
+	UpstreamScheme           string         `json:"upstream_scheme"`
+	UpstreamHost             string         `json:"upstream_host"`
+	UpstreamPort             int            `json:"upstream_port"`
+	PathPrefix               string         `json:"path_prefix"`
+	Enabled                  bool           `json:"enabled"`
+	ForceHTTPS               bool           `json:"force_https"`
+	WebsocketSupport         bool           `json:"websocket_support"`
+	AccessLogEnabled         bool           `json:"access_log_enabled"`
+	AccessLogFormat          string         `json:"access_log_format"` // main|combined|detailed|json
+	ErrorLogEnabled          bool           `json:"error_log_enabled"`
+	CustomHeaders            []HeaderRule   `json:"custom_headers"`
+	Locations                []LocationRule `json:"locations"`
+	RateLimitProfileID       *uuid.UUID     `json:"rate_limit_profile_id,omitempty"`
+	StaticRateLimitProfileID *uuid.UUID     `json:"static_rate_limit_profile_id,omitempty"`
+	StaticRatePaths          []string       `json:"static_rate_paths,omitempty"`
+	AccessListID             *uuid.UUID     `json:"access_list_id,omitempty"`
+	CertificateID            *uuid.UUID     `json:"certificate_id,omitempty"`
+	UpstreamID               *uuid.UUID     `json:"upstream_id,omitempty"`
+	WAFEnabled               bool           `json:"waf_enabled"`
+	HSTSMaxAge               int            `json:"hsts_max_age"` // seconds; 0 = off (REQ-PROXY-013)
+	HSTSIncludeSubdomains    bool           `json:"hsts_include_subdomains"`
+	HSTSPreload              bool           `json:"hsts_preload"`
+	Nosniff                  bool           `json:"nosniff"` // X-Content-Type-Options: nosniff
+	ListenHTTP               bool           `json:"listen_http"`
+	ListenHTTPS              bool           `json:"listen_https"`
+	HTTP2                    bool           `json:"http2"`
+	ClientMaxBodySize        string         `json:"client_max_body_size"`
+	ConnectTimeout           string         `json:"connect_timeout"`
+	SendTimeout              string         `json:"send_timeout"`
+	ReadTimeout              string         `json:"read_timeout"`
+	ProxyProtocol            string         `json:"proxy_protocol"`            // http | grpc
+	AllowedMethods           []string       `json:"allowed_methods,omitempty"` // empty = all methods
+	CreatedAt                time.Time      `json:"created_at"`
+	UpdatedAt                time.Time      `json:"updated_at"`
 }
 
 // IPPolicyHistory is an append-only ban/deny/allow audit trail (REQ-IDS-012).

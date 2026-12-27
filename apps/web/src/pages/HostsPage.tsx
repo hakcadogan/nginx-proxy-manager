@@ -44,6 +44,8 @@ type Host = {
   }[];
   certificate_id?: string | null;
   rate_limit_profile_id?: string | null;
+  static_rate_limit_profile_id?: string | null;
+  static_rate_paths?: string[];
   access_list_id?: string | null;
   allowed_methods?: string[];
   listen_http?: boolean;
@@ -119,6 +121,8 @@ type FormState = {
   hsts_preload: boolean;
   nosniff: boolean;
   rate_limit_profile_id: string;
+  static_rate_limit_profile_id: string;
+  staticRatePathsText: string;
   access_list_id: string;
   allowed_methods: string;
 };
@@ -153,6 +157,8 @@ const emptyForm = (): FormState => ({
   hsts_preload: false,
   nosniff: false,
   rate_limit_profile_id: "",
+  static_rate_limit_profile_id: "",
+  staticRatePathsText: "",
   access_list_id: "",
   allowed_methods: "",
 });
@@ -212,6 +218,8 @@ function hostToForm(h: Host): FormState {
     hsts_preload: h.hsts_preload ?? false,
     nosniff: h.nosniff ?? false,
     rate_limit_profile_id: h.rate_limit_profile_id || "",
+    static_rate_limit_profile_id: h.static_rate_limit_profile_id || "",
+    staticRatePathsText: (h.static_rate_paths || []).join("\n"),
     access_list_id: h.access_list_id || "",
     allowed_methods: (h.allowed_methods || []).join(","),
   };
@@ -388,6 +396,11 @@ export default function HostsPage() {
       nosniff: form.nosniff,
       certificate_id: form.certificate_id || null,
       rate_limit_profile_id: form.rate_limit_profile_id || null,
+      static_rate_limit_profile_id: form.static_rate_limit_profile_id || null,
+      static_rate_paths: form.staticRatePathsText
+        .split(/[\n,]+/)
+        .map((p) => p.trim())
+        .filter(Boolean),
       access_list_id: form.access_list_id || null,
       allowed_methods: parseMethods(form.allowed_methods),
     };
@@ -1154,6 +1167,32 @@ export default function HostsPage() {
                         ))}
                       </select>
                       <p className="field-hint">{t("rateNeedsTrustedProxies")}</p>
+                    </div>
+                    <div>
+                      <label htmlFor="static-rate">{t("staticRateProfile")}</label>
+                      <select
+                        id="static-rate"
+                        value={form.static_rate_limit_profile_id}
+                        onChange={(e) => setForm({ ...form, static_rate_limit_profile_id: e.target.value })}
+                      >
+                        <option value="">{t("none")}</option>
+                        {rates.map((p) => (
+                          <option key={p.id} value={p.id}>
+                            {p.name} ({p.requests_per_second} r/s, burst {p.burst})
+                          </option>
+                        ))}
+                      </select>
+                      <p className="field-hint">{t("staticRateHint")}</p>
+                    </div>
+                    <div>
+                      <label htmlFor="static-paths">{t("staticRatePaths")}</label>
+                      <textarea
+                        id="static-paths"
+                        rows={3}
+                        value={form.staticRatePathsText}
+                        onChange={(e) => setForm({ ...form, staticRatePathsText: e.target.value })}
+                        placeholder={"/media/\n/static/\n/assets/"}
+                      />
                     </div>
                     <div>
                       <label htmlFor="acl" className="heading-with-help">

@@ -377,7 +377,11 @@ const resources = {
         "Her satır allow veya deny + IP/CIDR (veya all). Sıra önemlidir; whitelist için sonda deny all.",
       helpHostAccessList: "Bu host için access list. Boş = kısıt yok. Listeler Access list sayfasında yönetilir.",
       createRateProfile: "Profil oluştur",
-      rateProfile: "Rate limit profili",
+      rateProfile: "Dinamik rate limit profili",
+      staticRateProfile: "Statik rate limit profili",
+      staticRatePaths: "Statik kaynak yolları",
+      staticRateHint:
+        "CSS, JS, resim ve fontlar bu profili kullanır. İstek hem bu yollardan birinin altında olmalı hem de izinli uzantıya sahip olmalı. Diğer istekler dinamik profilde kalır.",
       rateNeedsTrustedProxies:
         "IP bazlı limitler yalnızca güvenilir proxy’ler tanımlıysa uygulanır (gerçek istemci IP).",
       ratePageHint:
@@ -1096,7 +1100,11 @@ const resources = {
         "Each row is allow or deny + IP/CIDR (or all). Order matters; end with deny all for a whitelist.",
       helpHostAccessList: "Access list for this host. Empty = no restriction. Manage lists on the Access lists page.",
       createRateProfile: "Create profile",
-      rateProfile: "Rate limit profile",
+      rateProfile: "Dynamic rate limit profile",
+      staticRateProfile: "Static rate limit profile",
+      staticRatePaths: "Static asset paths",
+      staticRateHint:
+        "CSS, JS, images, and fonts use this profile. The request must be under one of these paths and use an allowed extension. Everything else stays on the dynamic profile.",
       rateNeedsTrustedProxies:
         "IP-based limits apply only when trusted proxies are configured (real client IP).",
       ratePageHint:
