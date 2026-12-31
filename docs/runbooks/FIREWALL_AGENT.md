@@ -19,7 +19,7 @@ Script:
 4. `agent_build` doğrular (boşsa kurulum başarısız sayılır)
 5. Varsa kök / `deploy/.env` içine `FIREWALL_AGENT_URL` + `TOKEN` yazar
 
-Panel → **Firewall** → **Uygula**. Durumda `DOCKER-USER açık` ve `agent_build=…docker-user…` görünmeli.
+Panel → **Firewall** → **Uygula**. Durumda `DOCKER-USER açık` ve `agent_build=2026.12.31-docker-user-ipv6` görünmeli.
 
 İlk status/rules çağrısında API, yoksa şu varsayılan **accept/in/tcp** kurallarını listeye ekler: `nsp-http` (80), `nsp-https` (443), `nsp-panel` (`WEB_PORT`, varsayılan 18080), `nsp-api` (8081, yalnızca host’ta publish edilmişse anlamlı), `nsp-firewall-agent` (8092, API→host-gateway; internete publish etmeyin). Seed sürümle tamamlanır (`fw_platform_defaults_seeded=v2`); eksik `nsp-*` adları `WHERE NOT EXISTS` ile eklenir (Status∥ListRules yarışı çift kayıt üretmez; varsa en eski satır kalır). Host’a yazmak için **Uygula** gerekir.
 
@@ -68,7 +68,8 @@ Compose `api` servisi `host.docker.internal:host-gateway` ile host’a erişir.
 ## Uyarılar
 
 - Apply yalnızca `inet nsp` tablosunu yönetir (Docker kurallarını flush etmez).
-- **Docker yayınlanan portlar:** `0.0.0.0:port` DNAT sonrası `forward` yolundan gider; host `input` kuralları onları görmez. Apply: (1) nft `docker_publish` priority **-200** → yalnız `oif` docker/br/veth için `nsp_docker_in` (`ct original proto-dst`), (2) iptables **`DOCKER-USER`** (yoksa `FORWARD` başına jump ekler; `--ctorigdstport` + `--dport`; sonda DROP). Status: `nsp_active` + `docker_user_active` + `agent_build`. Panelde ikisi de açık olmalı. Eski agent: `sudo ./deploy/firewall-agent/install.sh` → **Uygula**.
+- **Docker yayınlanan portlar:** `0.0.0.0:port` DNAT sonrası `forward` yolundan gider; host `input` kuralları onları görmez. Apply: (1) nft `docker_publish` priority **-200** → yalnız `oif` docker/br/veth için `nsp_docker_in` (`ct original proto-dst`), (2) iptables **`DOCKER-USER`** (yoksa `FORWARD` başına jump ekler; `--ctorigdstport` + `--dport`; sonda DROP). IPv6 kurallar `ip6tables` `DOCKER-USER` zincirine yazılır. Status: `nsp_active` + `docker_user_active` + `agent_build`. Panelde ikisi de açık olmalı. Eski agent: `sudo ./deploy/firewall-agent/install.sh` → **Uygula**.
+- **IPv6 kaynak:** nft kuralı `ip6 saddr` kullanır. Eski agent IPv6’yı `ip saddr` yazar; nft bunu hostname sanır ve apply rollback olur. Düzeltme host agent binary’sindedir: `sudo ./deploy/firewall-agent/install.sh` sonra panelden **Uygula**.
 - Geç `forward` zinciri **policy accept** kalır (compose bridge kırılmasın).
 - Agent varsayılanı `0.0.0.0:8092` (container erişimi için); **8092’yi internete publish etmeyin** (host listener → `input`).
 - Eski agent sürümü forward `policy drop` ile Docker’ı kırabilirdi veya publish portları hiç filtrelemezdi; güncelleyin: `sudo ./deploy/firewall-agent/install.sh` sonra panelden **Uygula**.

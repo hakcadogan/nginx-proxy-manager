@@ -310,8 +310,8 @@ var (
 	nftCounterRe = regexp.MustCompile(`\bcounter packets \d+ bytes \d+`)
 	nftHandleRe  = regexp.MustCompile(`\s*# handle \d+\s*$`)
 	nftCommentRe = regexp.MustCompile(`\bcomment "([^"]*)"`)
-	nftSaddrRe   = regexp.MustCompile(`(?:^|\s)ip saddr (?:!=\s*)?(\{[^}]+\}|\S+)`)
-	nftDaddrRe   = regexp.MustCompile(`(?:^|\s)ip daddr (?:!=\s*)?(\{[^}]+\}|\S+)`)
+	nftSaddrRe   = regexp.MustCompile(`(?:^|\s)ip6? saddr (?:!=\s*)?(\{[^}]+\}|\S+)`)
+	nftDaddrRe   = regexp.MustCompile(`(?:^|\s)ip6? daddr (?:!=\s*)?(\{[^}]+\}|\S+)`)
 	nftDportRe   = regexp.MustCompile(`(?:^|\s)(tcp|udp) dport (?:!=\s*)?(\{[^}]+\}|\S+)`)
 	nftSportRe   = regexp.MustCompile(`(?:^|\s)(tcp|udp) sport (?:!=\s*)?(\{[^}]+\}|\S+)`)
 	nftProtoRe   = regexp.MustCompile(`\bmeta l4proto (tcp|udp|icmp)\b`)
@@ -417,7 +417,7 @@ func nftAddrs(re *regexp.Regexp, line string) []string {
 	}
 	var out []string
 	for _, part := range nftSet(m[1]) {
-		if cidr, ok := normalizeV4(part); ok {
+		if cidr, ok := normalizeAddr(part); ok {
 			out = append(out, cidr)
 		}
 	}
@@ -500,18 +500,80 @@ func nftSet(v string) []string {
 }
 
 func normalizeV4(s string) (string, bool) {
+	cidr, ok := normalizeAddr(s)
+	if !ok || addrFamily(cidr) != "ip" {
+		return "", false
+	}
+	return cidr, true
+}
+
+// normalizeAddr keeps IPv4 and IPv6 addresses/CIDRs (REQ-FW-005).
+func normalizeAddr(s string) (string, bool) {
 	s = strings.Trim(strings.TrimSpace(s), `"`)
 	if ip := net.ParseIP(s); ip != nil {
-		if ip.To4() == nil {
-			return "", false
+		if v4 := ip.To4(); v4 != nil {
+			return v4.String() + "/32", true
 		}
-		return ip.To4().String() + "/32", true
+		return ip.String() + "/128", true
 	}
-	ip, network, err := net.ParseCIDR(s)
-	if err != nil || ip.To4() == nil {
+	_, network, err := net.ParseCIDR(s)
+	if err != nil {
 		return "", false
 	}
 	return network.String(), true
+}
+
+// addrFamily returns "ip" or "ip6". Empty means any/unspecified.
+func addrFamily(s string) string {
+	s = strings.TrimSpace(s)
+	if s == "" || s == "*" || s == "any" {
+		return ""
+	}
+	if ip := net.ParseIP(s); ip != nil {
+		if ip.To4() != nil {
+			return "ip"
+		}
+		return "ip6"
+	}
+	ip, _, err := net.ParseCIDR(s)
+	if err != nil {
+		return ""
+	}
+	if ip.To4() != nil {
+		return "ip"
+	}
+	return "ip6"
+}
+
+func nftAddrMatch(kind, addr string) string {
+	fam := addrFamily(addr)
+	if fam == "" {
+		fam = "ip"
+	}
+	return fam + " " + kind + " " + addr
+}
+
+// ruleFamily is "ip", "ip6", "both", or "none" when source and dest disagree.
+func ruleFamily(r rule) string {
+	sf := addrFamily(normAny(r.Source))
+	df := addrFamily(normAny(r.Destination))
+	switch {
+	case sf == "" && df == "":
+		return "both"
+	case sf == "":
+		return df
+	case df == "":
+		return sf
+	case sf == df:
+		return sf
+	default:
+		return "none"
+	}
+}
+
+func ruleFitsFamily(r rule, fam string) bool {
+	f := ruleFamily(r)
+	return f == "both" || f == fam
 }
 
 func dockerOrLoopbackOnly(ifaces []string) bool {
@@ -873,7 +935,7 @@ func renderApply(backend string, rules []rule) (string, error) {
 		// UFW stays the host manager for its own rules; NSP apply writes inet nsp beside it.
 		return renderNft(rules), nil
 	case "iptables":
-		return renderIptables(rules), nil
+		return renderIptablesFamily(rules, "ip"), nil
 	case "firewalld":
 		return "", fmt.Errorf("%s apply via structured rules not supported yet; use nftables or ufw host", backend)
 	default:
@@ -938,6 +1000,11 @@ func applyRules(backend string, rules []rule) error {
 		if err := runCmd("iptables-restore", path); err != nil {
 			return err
 		}
+		if ip6tablesFilterReady() {
+			if err := restoreIP6Tables(rules); err != nil {
+				return err
+			}
+		}
 		return syncDockerUserPublish(rules)
 	default:
 		return fmt.Errorf("unsupported backend")
@@ -970,24 +1037,70 @@ func syncDockerUserPublish(rules []rule) error {
 			return err
 		}
 	}
-	for _, r := range rules {
-		if r.Direction == "out" {
-			continue
-		}
-		// Pre-DNAT host publish port.
-		if err := runCmd("iptables", dockerUserRuleArgs(r, true)...); err != nil {
-			return err
-		}
-		// Post-DNAT / same-port publish (80:80).
-		if err := runCmd("iptables", dockerUserRuleArgs(r, false)...); err != nil {
-			return err
-		}
-	}
-	// Marker comment via separate accept never — terminal DROP for unmatched publish.
-	if err := runCmd("iptables", "-t", "filter", "-A", "DOCKER-USER", "-j", "DROP"); err != nil {
+	if err := syncDockerUserFamily("iptables", rules, "ip"); err != nil {
 		return err
 	}
+	if ip6tablesFilterReady() {
+		if err := syncDockerUserFamily("ip6tables", rules, "ip6"); err != nil {
+			return err
+		}
+	}
 	return nil
+}
+
+func ip6tablesFilterReady() bool {
+	if _, err := exec.LookPath("ip6tables"); err != nil {
+		return false
+	}
+	return exec.Command("ip6tables", "-t", "filter", "-S").Run() == nil
+}
+
+func syncDockerUserFamily(bin string, rules []rule, fam string) error {
+	if bin != "iptables" {
+		_ = exec.Command(bin, "-t", "filter", "-N", "DOCKER-USER").Run()
+		if err := runCmd(bin, "-t", "filter", "-F", "DOCKER-USER"); err != nil {
+			return err
+		}
+		if err := ensureDockerUserJumpBin(bin); err != nil {
+			return err
+		}
+		base := [][]string{
+			{"-A", "DOCKER-USER", "-m", "conntrack", "--ctstate", "ESTABLISHED,RELATED", "-j", "RETURN"},
+			{"-A", "DOCKER-USER", "-i", "docker0", "-j", "RETURN"},
+			{"-A", "DOCKER-USER", "-i", "docker+", "-j", "RETURN"},
+			{"-A", "DOCKER-USER", "-i", "br-+", "-j", "RETURN"},
+			{"-A", "DOCKER-USER", "-i", "veth+", "-j", "RETURN"},
+		}
+		for _, a := range base {
+			if err := runCmd(bin, append([]string{"-t", "filter"}, a...)...); err != nil {
+				return err
+			}
+		}
+	}
+	for _, r := range rules {
+		if r.Direction == "out" || !ruleFitsFamily(r, fam) {
+			continue
+		}
+		if err := runCmd(bin, dockerUserRuleArgs(r, true)...); err != nil {
+			return err
+		}
+		if err := runCmd(bin, dockerUserRuleArgs(r, false)...); err != nil {
+			return err
+		}
+	}
+	return runCmd(bin, "-t", "filter", "-A", "DOCKER-USER", "-j", "DROP")
+}
+
+func ensureDockerUserJumpBin(bin string) error {
+	out, err := exec.Command(bin, "-t", "filter", "-S", "FORWARD").CombinedOutput()
+	if err != nil {
+		_ = exec.Command(bin, "-t", "filter", "-N", "FORWARD").Run()
+		_ = exec.Command(bin, "-t", "filter", "-P", "FORWARD", "ACCEPT").Run()
+	}
+	if strings.Contains(string(out), "-j DOCKER-USER") {
+		return nil
+	}
+	return runCmd(bin, "-t", "filter", "-I", "FORWARD", "1", "-j", "DOCKER-USER")
 }
 
 func ensureDockerUserJump() error {
@@ -1009,6 +1122,9 @@ func clearDockerUserPublish() {
 		return
 	}
 	_ = exec.Command("iptables", "-t", "filter", "-F", "DOCKER-USER").Run()
+	if ip6tablesFilterReady() {
+		_ = exec.Command("ip6tables", "-t", "filter", "-F", "DOCKER-USER").Run()
+	}
 }
 
 func dockerUserProtected() bool {
@@ -1139,11 +1255,11 @@ func nftExprMode(r rule, publish bool) string {
 	}
 	src := normAny(r.Source)
 	if src != "*" {
-		parts = append(parts, "ip saddr "+src)
+		parts = append(parts, nftAddrMatch("saddr", src))
 	}
 	dst := normAny(r.Destination)
 	if dst != "*" {
-		parts = append(parts, "ip daddr "+dst)
+		parts = append(parts, nftAddrMatch("daddr", dst))
 	}
 	dp := normAny(r.DPort)
 	if dp != "*" {
@@ -1179,6 +1295,25 @@ func quoteIdent(s string) string {
 }
 
 func renderIptables(rules []rule) string {
+	return renderIptablesFamily(rules, "ip")
+}
+
+func restoreIP6Tables(rules []rule) error {
+	tmp, err := os.CreateTemp("", "nsp-fw-apply6-*")
+	if err != nil {
+		return err
+	}
+	path := tmp.Name()
+	defer os.Remove(path)
+	if _, err := tmp.WriteString(renderIptablesFamily(rules, "ip6")); err != nil {
+		tmp.Close()
+		return err
+	}
+	tmp.Close()
+	return runCmd("ip6tables-restore", path)
+}
+
+func renderIptablesFamily(rules []rule, fam string) string {
 	var b strings.Builder
 	// WARNING: full *filter replace fights Docker. Prefer nftables backend.
 	// DOCKER-USER runs before Docker's ACCEPT for published ports (same intent as
@@ -1197,7 +1332,7 @@ func renderIptables(rules []rule) string {
 	b.WriteString("-A DOCKER-USER -i veth+ -j RETURN\n")
 	for _, r := range rules {
 		// Mirror inbound (+ explicit forward) onto published-port path.
-		if r.Direction == "out" {
+		if r.Direction == "out" || !ruleFitsFamily(r, fam) {
 			continue
 		}
 		var parts []string
@@ -1231,6 +1366,9 @@ func renderIptables(rules []rule) string {
 	}
 	b.WriteString("-A DOCKER-USER -j DROP\n")
 	for _, r := range rules {
+		if !ruleFitsFamily(r, fam) {
+			continue
+		}
 		chain := "INPUT"
 		switch r.Direction {
 		case "out":

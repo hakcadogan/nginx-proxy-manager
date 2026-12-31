@@ -214,3 +214,4 @@ Host `firewall-agent` (Compose dışı): `GET /health`, `GET /v1/status`, `GET /
 - **P04 WAF:** Varsayılan global politika `DetectionOnly`. Blocking = `engine-On.conf`. Exception’lar auditlenir ve CRS öncesinde yüklenir; olay payload’ları maskelenir. JWT maskesi imzalı compact token yapısına bakar; üç parçalı host veya dosya adı maskelenmez. Plus `health_check` yok; ModSec audit JSON → `security_events`.
 - **P05 IDS:** Bouncer = kontrol düzlemi nginx deny sync (Lua/firewall yok). LAPI host’a publish edilmez. Fail-closed varsayılan. Birleşik olaylar: `GET /security-events?source=waf|crowdsec`.
 - **REQ-RATE-011:** Host `static_rate_limit_profile_id` ve `static_rate_paths` alır. Statik location kendi `limit_req` bölgesini kullanır; diğer istekler host profilinde kalır.
+- **P07 firewall IPv6:** Kural kaynağı/hedefi IPv6 olabilir. Apply host agent’ta nft `ip6 saddr`/`ip6 daddr` üretir; API netfilter çağırmaz.

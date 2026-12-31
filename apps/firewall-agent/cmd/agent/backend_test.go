@@ -196,6 +196,57 @@ func TestRenderNftDestination(t *testing.T) {
 	}
 }
 
+func TestRenderNftIPv6UsesIP6Saddr(t *testing.T) {
+	src := "2a00:1880:a611:949d:18f6:5b0d:44fb:7006"
+	s := renderNft([]rule{{
+		Action: "reject", Direction: "in", Protocol: "any",
+		Source: src, Destination: "*", DPort: "*",
+	}})
+	if !contains(s, "ip6 saddr "+src) {
+		t.Fatal("expected ip6 saddr:", s)
+	}
+	if contains(s, "ip saddr "+src) {
+		t.Fatal("IPv6 source must not use ip saddr:", s)
+	}
+}
+
+func TestParseNftKeepsIPv6Source(t *testing.T) {
+	raw := `
+table inet nsp {
+	chain input {
+		type filter hook input priority 10; policy drop;
+		ip6 saddr 2a00:1880:a611:949d::/64 reject
+	}
+}
+`
+	rules := parseNftList(raw)
+	if len(rules) != 1 || rules[0].Source != "2a00:1880:a611:949d::/64" || rules[0].Action != "reject" {
+		t.Fatalf("ipv6 import: %+v", rules)
+	}
+}
+
+func TestRenderNftIPv6MirrorsDockerPublish(t *testing.T) {
+	src := "2a00:1880:a611:949d:18f6:5b0d:44fb:7006"
+	s := renderNft([]rule{{
+		Action: "reject", Direction: "in", Protocol: "any",
+		Source: src, Destination: "*", DPort: "*",
+	}})
+	if countSub(s, "ip6 saddr "+src) < 2 {
+		t.Fatal("IPv6 inbound rule must mirror onto docker_publish:", s)
+	}
+}
+
+func TestRuleFamilySplitsIPv6FromIptables(t *testing.T) {
+	v6 := rule{Source: "2a00:1880:a611:949d::1", Destination: "*"}
+	any := rule{Source: "*", Destination: "*"}
+	if ruleFitsFamily(v6, "ip") || !ruleFitsFamily(v6, "ip6") {
+		t.Fatal("ipv6 rule must stay off iptables")
+	}
+	if !ruleFitsFamily(any, "ip") || !ruleFitsFamily(any, "ip6") {
+		t.Fatal("any/any must apply to both families")
+	}
+}
+
 func TestRenderNftSourcePort(t *testing.T) {
 	s := renderNft([]rule{{
 		Action: "accept", Direction: "in", Protocol: "tcp",
@@ -268,6 +319,24 @@ func TestRenderIptablesDockerUser(t *testing.T) {
 	}
 	if !contains(s, "-A INPUT -p tcp -s 10.0.0.0/8 --dport 443 -j ACCEPT") {
 		t.Fatal("input rule missing:", s)
+	}
+}
+
+func TestRenderIptablesSkipsIPv6(t *testing.T) {
+	src := "2a00:1880:a611:949d:18f6:5b0d:44fb:7006"
+	s := renderIptables([]rule{{
+		Action: "reject", Direction: "in", Protocol: "any",
+		Source: src, Destination: "*", DPort: "*",
+	}})
+	if contains(s, src) {
+		t.Fatal("iptables restore must not contain IPv6 source:", s)
+	}
+	s6 := renderIptablesFamily([]rule{{
+		Action: "reject", Direction: "in", Protocol: "any",
+		Source: src, Destination: "*", DPort: "*",
+	}}, "ip6")
+	if !contains(s6, "-s "+src) {
+		t.Fatal("ip6tables restore must contain IPv6 source:", s6)
 	}
 }
 

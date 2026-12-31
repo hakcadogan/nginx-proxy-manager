@@ -70,6 +70,7 @@ P01 MVP ──► P02 SSL ──► P03 LB ──► P04 WAF ──► P05 IDS/I
 | RISK-25 | Docker publish portları `input` politikasını bypass eder | 0.0.0.0 yayınları herkese açık kalır | nft `docker_publish` -200 + `DOCKER-USER` jump/ctorigdstport; status `docker_user_active`; agent reinstall+Apply | P07 |
 | RISK-27 | Panel HTTPS + `COOKIE_SECURE` / `PUBLIC_ORIGIN` uyumsuzluğu | Login çerezi düşer veya CSRF origin reddeder | Compose varsayılanı HTTPS; `.env` origin’i tarayıcı URL’si ile eşleştir; self-signed için tarayıcı uyarısı | P01/P06 |
 | RISK-28 | CRS 4.32 / CrowdSec 1.8 / Redis 8 yükseltmesi | Kural davranışı, IDS volume veya oturum deposu kırılabilir | Pin + katalog yenileme; compose recreate sonrası health; Postgres major 16’da bırakıldı | P04/P05/P06 |
+| RISK-29 | Firewall agent IPv6 kaynağı `ip saddr` yazar | nft apply 500 + rollback; IPv6 kuralı yüklenmez | IPv6 için `ip6 saddr`/`daddr`; host agent yeniden kurulmadan eski binary kalır | P07 |
 
 ## 5. Tanım: “bitti” (Definition of Done)
 
@@ -145,4 +146,5 @@ Kodlamaya geçiş: **kullanıcı onayı sonrası** ve yalnızca aktif aşama.
 | 2026-12-26 | REQ-WAF-007/REQ-WAF-008: panel istisnaları CRS öncesinde ve CRS’den küçük kural kimliğiyle yüklenir; 930130 phase 1 istisnası kuraldan önce çalışır |
 | 2026-12-26 | REQ-WAF-008/REQ-PROXY-011: host kapsamlı WAF istisnası primary domain ile alias’ları birlikte eşler |
 | 2026-12-27 | REQ-RATE-011: host statik profili ve yol listesi; CSS/JS/resim dinamik kovadan ayrılır. Tarayıcı smoke giriş engeli nedeniyle açık |
+| 2026-12-31 | REQ-FW-005/006: nft apply IPv6 kaynağı `ip6 saddr` yazar; IPv6 kurallar `ip6tables` DOCKER-USER’a gider. Host agent kurulumu bekliyor |
 | 2026-10-23 | REQ-LB-008: elle disable (`admin_disabled`) health probe ile geri açılmaz |

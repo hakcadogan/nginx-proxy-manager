@@ -145,17 +145,17 @@ func main() {
 }
 
 type statusResp struct {
-	OK                 bool   `json:"ok"`
-	Active             bool   `json:"active"`
-	NspActive          bool   `json:"nsp_active"`
-	DockerUserActive   bool   `json:"docker_user_active"`
-	Backend            string `json:"backend"`
-	Detail             string `json:"detail"`
-	AgentBuild         string `json:"agent_build"`
+	OK               bool   `json:"ok"`
+	Active           bool   `json:"active"`
+	NspActive        bool   `json:"nsp_active"`
+	DockerUserActive bool   `json:"docker_user_active"`
+	Backend          string `json:"backend"`
+	Detail           string `json:"detail"`
+	AgentBuild       string `json:"agent_build"`
 }
 
 // agentBuild bumps when Docker-publish filtering changes — panel/install can detect stale binaries.
-const agentBuild = "2026.12.11-docker-user3"
+const agentBuild = "2026.12.31-docker-user-ipv6"
 
 func decodeApply(w http.ResponseWriter, r *http.Request) (applyReq, bool) {
 	var req applyReq

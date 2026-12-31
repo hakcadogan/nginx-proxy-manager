@@ -197,6 +197,7 @@ Panel ──► API (desired state) ──► firewall-agent (host) ──► nf
 ```
 
 - **Tam yönetim:** import mevcut kurallar → DB desired state → validate/apply; last-good snapshot ile rollback.
+- **Adres ailesi:** nft IPv4 `ip saddr`/`daddr`, IPv6 `ip6 saddr`/`daddr`. IPv6 yayın portu filtresi `ip6tables` `DOCKER-USER` üzerindedir.
 - API/container **netfilter çağırmaz**; Docker socket yok.
 - Yazma: Admin. Nginx access list / CrowdSec deny ayrı katmanlar.
 

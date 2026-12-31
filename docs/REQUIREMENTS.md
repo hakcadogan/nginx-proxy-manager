@@ -2,7 +2,7 @@
 
 **Versiyon:** 1.1.0  
 **Durum:** Planlama (P07 firewall planlandı; uygulama onayı bekliyor)  
-**Son güncelleme:** 2026-12-24  
+**Son güncelleme:** 2026-12-31  
 **Toplam gereksinim:** 168
 
 Bu belge proje kapsamının **tek kaynağıdır**. Her gereksinimin benzersiz ID’si, aşaması, modülü, bağımlılığı, kabul kriteri ve doğrulama testi vardır. Hiçbir gereksinim plansız bırakılmaz.
@@ -327,16 +327,18 @@ Bu belge proje kapsamının **tek kaynağıdır**. Her gereksinimin benzersiz ID
 | ID | Açıklama | Aşama | Modül | Bağımlılık | Durum | Kabul kriteri | Doğrulama testi |
 |----|----------|-------|-------|------------|-------|---------------|-----------------|
 | REQ-FW-001 | Aktif host firewall tespiti (nftables/firewalld/ufw/iptables) | P07 | fw | REQ-FW-008 | IMPLEMENTED | UFW aktifse `ufw`; değilse nft/firewalld/iptables | Agent unit |
-| REQ-FW-002 | Mevcut host kurallarını içe aktarma / listeleme (tam yönetim) | P07 | fw | REQ-FW-001, REQ-DATA-008 | IMPLEMENTED | UFW user kuralları veya nft filtre; Docker/nat yok; elle eklenen durur | `TestParseUFWUserRules` + `TestParseNftSkipsDocker` + import plan |
+| REQ-FW-002 | Mevcut host kurallarını içe aktarma / listeleme (tam yönetim) | P07 | fw | REQ-FW-001, REQ-DATA-008 | IMPLEMENTED | UFW user kuralları veya nft filtre; Docker/nat yok; elle eklenen durur; IPv6 `ip6 saddr`/`daddr` korunur | `TestParseUFWUserRules` + `TestParseNftSkipsDocker` + `TestParseNftKeepsIPv6Source` + import plan |
 | REQ-FW-003 | IP / IP grubu CRUD | P07 | fw | REQ-DATA-008 | IMPLEMENTED | CIDR/IP listesi validate; kuralda referans | API + unit |
 | REQ-FW-004 | Port / port grubu CRUD | P07 | fw | REQ-DATA-008 | IMPLEMENTED | tcp/udp + port/aralık; kuralda referans | API + unit |
-| REQ-FW-005 | Firewall kural CRUD (allow/deny, yön, kaynak/hedef, kaynak/hedef port) | P07 | fw | REQ-FW-003, REQ-FW-004 | IMPLEMENTED | Grup veya inline; öncelik; enabled; kurulum sonrası platform default seed (80/443/panel/api/8092) | API + unit (`TestPlanPlatformFWDefaults*`, `TestExpandRuleKeepsSourcePort`) |
-| REQ-FW-006 | Validate → apply → otomatik rollback (last-good snapshot) | P07 | fw | REQ-FW-002, REQ-FW-008 | IMPLEMENTED | Başarısız apply host’u eski kurallara döner | Failure injection |
+| REQ-FW-005 | Firewall kural CRUD (allow/deny, yön, kaynak/hedef, kaynak/hedef port) | P07 | fw | REQ-FW-003, REQ-FW-004 | IMPLEMENTED | Grup veya inline; öncelik; enabled; IPv4 ve IPv6 kaynak/hedef; kurulum sonrası platform default seed (80/443/panel/api/8092) | API + unit (`TestPlanPlatformFWDefaults*`, `TestExpandRuleKeepsSourcePort`, `TestRenderNftIPv6UsesIP6Saddr`) |
+| REQ-FW-006 | Validate → apply → otomatik rollback (last-good snapshot) | P07 | fw | REQ-FW-002, REQ-FW-008 | IMPLEMENTED | Başarısız apply host’u eski kurallara döner; IPv6 kaynak nft `ip6 saddr` ile yüklenir | Failure injection + `TestRenderNftIPv6UsesIP6Saddr` |
 | REQ-FW-007 | Yönetim kilidi koruması (SSH / admin CIDR) | P07 | fw | REQ-FW-005 | IMPLEMENTED | Çoklu CIDR; ayar DB’de kalıcı; apply her CIDR için SSH accept ister | `TestNormalizeFWSettingsMultipleCIDRs` + agent guard |
 | REQ-FW-008 | Host binary firewall-agent (allowlist IPC; Docker socket yok) | P07 | fw | REQ-OPS-010, REQ-CFG-010 | IMPLEMENTED | Token’lı status/list/validate/apply/rollback; serbest shell yok | Security review |
 | REQ-FW-009 | NSP firewall yaşam döngüsü (stop/start/restart/reload) | P07 | fw | REQ-FW-006, REQ-FW-008 | IMPLEMENTED | Stop NSP tablosunu kaldırır; start/reload desired apply; restart=stop+start; Admin | Agent unit + API |
 
 **Teknik not (FW):** Yalnızca **Linux host**. Panel/API container’dan doğrudan `nft`/`iptables` çağrılmaz. Desired state DB’de; **tam yönetim** = import sonrası NSP desired state kaynak, apply backend’e yazar. Nginx access list / IDS deny ile karıştırılmaz. Yazma: **Admin**. Docker `0.0.0.0` publish trafiği `input`’a düşmez; apply `inet nsp` içinde `docker_publish` (`forward` priority -10) ile `in` kurallarını yayınlanan portlara da uygular (köprü içi / egress serbest).
+
+**Teknik not (FW IPv6, 2026-12-31):** nft apply IPv6 kaynak/hedef için `ip6 saddr` / `ip6 daddr` yazar; IPv4 `ip saddr` / `ip daddr` kalır (`REQ-FW-005`, `REQ-FW-006`). `ip saddr` ile yazılan IPv6 nft tarafından hostname sanılır ve apply rollback olur. nft import `ip6` eşleşmelerini korur (`REQ-FW-002`). IPv6 kurallar `iptables` yerine `ip6tables` / `ip6tables` `DOCKER-USER` yoluna gider. Agent birim testleri: `TestRenderNftIPv6UsesIP6Saddr`, `TestRenderNftIPv6MirrorsDockerPublish`, `TestParseNftKeepsIPv6Source`. Host agent güncellenmeden apply eski binary ile devam eder. Durum `IMPLEMENTED`; canlı host apply doğrulanmadı.
 
 ---
 
