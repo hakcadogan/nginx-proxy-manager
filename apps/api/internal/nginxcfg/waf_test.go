@@ -38,7 +38,8 @@ func TestRenderModSecOverlay(t *testing.T) {
 		"blocking_paranoia_level=2",
 		"detection_paranoia_level=2",
 		"inbound_anomaly_score_threshold=5",
-		"bad-bots.txt",
+		"/var/lib/nsp/modsec/bad-bots.txt",
+		"id:1000100",
 		"ua-allowlist.txt",
 		"ip-allowlist.txt",
 		"id:1000080",
@@ -182,6 +183,42 @@ func TestRenderModSecOverlayDisabledRules(t *testing.T) {
 	}
 	if strings.Count(out, "SecRuleRemoveById 942100") != 1 {
 		t.Fatalf("expected dedupe of 942100:\n%s", out)
+	}
+}
+
+func TestBadBotListDynamicPathAndEmptyDisablesRule(t *testing.T) {
+	_, after, err := RenderModSecOverlays(WAFRenderInput{
+		Global:   models.WAFPolicy{EngineMode: "DetectionOnly", ParanoiaLevel: 1, Enabled: true},
+		BadBotUA: []string{"curl/", "sqlmap"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(after, "/var/lib/nsp/modsec/bad-bots.txt") || !strings.Contains(after, "id:1000100") {
+		t.Fatalf("custom list should keep deny rule:\n%s", after)
+	}
+	if strings.Contains(after, "/etc/nginx/modsec/bad-bots.txt") {
+		t.Fatalf("image path must not be used:\n%s", after)
+	}
+	_, empty, err := RenderModSecOverlays(WAFRenderInput{
+		Global:   models.WAFPolicy{EngineMode: "DetectionOnly", ParanoiaLevel: 1, Enabled: true},
+		BadBotUA: []string{},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(empty, "id:1000100") {
+		t.Fatalf("empty list must disable rule:\n%s", empty)
+	}
+	if !strings.Contains(empty, "SecMarker END_NSP_BAD_BOT") {
+		t.Fatalf("marker required:\n%s", empty)
+	}
+	f := FormatBadBotFile([]string{" SQLMap ", "sqlmap", "curl/"})
+	if strings.Count(f, "SQLMap") != 1 || !strings.Contains(f, "curl/\n") {
+		t.Fatalf("normalize failed: %s", f)
+	}
+	if got := EffectiveBadBotPatterns(nil); len(got) != len(DefaultBadBotPatterns) {
+		t.Fatalf("nil should use defaults: %v", got)
 	}
 }
 

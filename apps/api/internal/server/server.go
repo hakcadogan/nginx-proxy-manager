@@ -201,6 +201,8 @@ func New(cfg config.Config, store *db.Store, sessions *auth.SessionStore, rdb *r
 	mux.Handle("POST /api/v1/waf/exceptions", protect(auth.PermConfigWrite, wafH.CreateException))
 	mux.Handle("PATCH /api/v1/waf/exceptions/{id}", protect(auth.PermConfigWrite, wafH.UpdateException))
 	mux.Handle("DELETE /api/v1/waf/exceptions/{id}", protect(auth.PermConfigWrite, wafH.DeleteException))
+	mux.Handle("GET /api/v1/waf/bad-bots", protect(auth.PermConfigRead, wafH.GetBadBots))
+	mux.Handle("PUT /api/v1/waf/bad-bots", protect(auth.PermConfigWrite, wafH.PutBadBots))
 	mux.Handle("GET /api/v1/waf/ua-allowlist", protect(auth.PermConfigRead, wafH.GetUAAllowlist))
 	mux.Handle("PUT /api/v1/waf/ua-allowlist", protect(auth.PermConfigWrite, wafH.PutUAAllowlist))
 	mux.Handle("GET /api/v1/waf/ip-allowlist", protect(auth.PermConfigRead, wafH.GetIPAllowlist))

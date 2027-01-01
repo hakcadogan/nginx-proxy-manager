@@ -56,6 +56,13 @@ fi
 if [ ! -f /var/lib/nsp/modsec/ua-allowlist.txt ]; then
   printf '%s\n' '# nsp ua allowlist (REQ-RATE-010)' > /var/lib/nsp/modsec/ua-allowlist.txt
 fi
+if [ ! -f /var/lib/nsp/modsec/bad-bots.txt ]; then
+  if [ -f /etc/nginx/modsec/bad-bots.txt ]; then
+    cp /etc/nginx/modsec/bad-bots.txt /var/lib/nsp/modsec/bad-bots.txt
+  else
+    printf '%s\n' '# nsp bad bots (REQ-RATE-012)' > /var/lib/nsp/modsec/bad-bots.txt
+  fi
+fi
 # CRS rule catalog + version for API/UI (shared modsec volume; API has no /etc/nginx/modsec)
 if [ -f /etc/nginx/modsec/crs-rules-catalog.json ]; then
   cp /etc/nginx/modsec/crs-rules-catalog.json /var/lib/nsp/modsec/crs-rules-catalog.json

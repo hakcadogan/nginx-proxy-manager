@@ -124,6 +124,8 @@ export default function WAFPage() {
   const [eventsRefreshing, setEventsRefreshing] = useState(false);
   const [inboundThr, setInboundThr] = useState(5);
   const [uaText, setUaText] = useState("");
+  const [badBotText, setBadBotText] = useState("");
+  const [badBotDefaults, setBadBotDefaults] = useState<string[]>([]);
   const [uaPresets, setUaPresets] = useState<string[]>([]);
   const [ipAllowText, setIpAllowText] = useState("");
   const [modsec, setModsec] = useState<ModSecSettings>(defaultModSec);
@@ -148,13 +150,14 @@ export default function WAFPage() {
   const global = policies.find((p) => p.scope === "global");
 
   async function load() {
-    const [p, e, ev, h, rep, ua, ipal, ms, cr] = await Promise.all([
+    const [p, e, ev, h, rep, ua, bots, ipal, ms, cr] = await Promise.all([
       api<{ items: Policy[]; crs_version?: string }>("/api/v1/waf/policies"),
       api<{ items: Exception[] }>("/api/v1/waf/exceptions"),
       api<{ items: Event[] }>("/api/v1/waf/events?per_page=40&source=waf"),
       api<{ items: Host[] }>("/api/v1/hosts"),
       api<Report>("/api/v1/waf/report"),
       api<{ patterns: string[]; presets?: string[] }>("/api/v1/waf/ua-allowlist"),
+      api<{ patterns: string[]; defaults?: string[] }>("/api/v1/waf/bad-bots"),
       api<{ entries: string[] }>("/api/v1/waf/ip-allowlist"),
       api<{ settings: ModSecSettings }>("/api/v1/waf/modsec-settings"),
       api<{ global?: string; hosts?: Record<string, string> }>("/api/v1/waf/custom-rules"),
@@ -169,6 +172,8 @@ export default function WAFPage() {
     setReport(rep);
     setUaText((ua.patterns || []).join("\n"));
     setUaPresets(ua.presets || []);
+    setBadBotText((bots.patterns || []).join("\n"));
+    setBadBotDefaults(bots.defaults || []);
     setIpAllowText((ipal.entries || []).join("\n"));
     if (ms.settings) setModsec({ ...defaultModSec(), ...ms.settings });
     setCustomGlobal(cr.global || "");
@@ -395,6 +400,27 @@ export default function WAFPage() {
       await api(`/api/v1/waf/exceptions/${x.id}`, { method: "DELETE" });
       if (editingExId === x.id) cancelEditException();
       await applyConfig();
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "error");
+    }
+  }
+
+  async function saveBadBots(e: FormEvent) {
+    e.preventDefault();
+    setError("");
+    setOk("");
+    const patterns = badBotText
+      .split("\n")
+      .map((l) => l.trim())
+      .filter(Boolean);
+    try {
+      await api("/api/v1/waf/bad-bots", {
+        method: "PUT",
+        body: JSON.stringify({ patterns }),
+      });
+      await applyConfig();
+      setOk(t("badBotSaved"));
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : "error");
@@ -1181,6 +1207,29 @@ export default function WAFPage() {
                 spellCheck={false}
               />
               <button type="submit">{t("saveIPAllowlist")}</button>
+            </form>
+
+            <h3 className="heading-with-help">
+              {t("badBotTitle")}
+              <HelpTip text={t("helpBadBot")} />
+            </h3>
+            <p className="muted" style={{ marginTop: 0 }}>
+              {t("badBotHint")}
+            </p>
+            <form className="stack" onSubmit={(e) => void saveBadBots(e)}>
+              <textarea
+                rows={8}
+                value={badBotText}
+                onChange={(e) => setBadBotText(e.target.value)}
+                placeholder={"curl/\nsqlmap"}
+                spellCheck={false}
+              />
+              <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
+                <button type="button" className="secondary" onClick={() => setBadBotText(badBotDefaults.join("\n"))}>
+                  {t("badBotRestore")}
+                </button>
+                <button type="submit">{t("saveBadBot")}</button>
+              </div>
             </form>
 
             <h3 className="heading-with-help">

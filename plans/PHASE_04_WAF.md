@@ -18,9 +18,9 @@
 
 ## 2. Sahiplenilen gereksinimler
 
-`REQ-WAF-001`, `REQ-WAF-002`, `REQ-WAF-003`, `REQ-WAF-004`, `REQ-WAF-005`, `REQ-WAF-006`, `REQ-WAF-007`, `REQ-WAF-008`, `REQ-WAF-009`, `REQ-WAF-010`, `REQ-WAF-011`, `REQ-WAF-012`, `REQ-RATE-004`, `REQ-RATE-010`, `REQ-API-007`, `REQ-UI-007`
+`REQ-WAF-001`, `REQ-WAF-002`, `REQ-WAF-003`, `REQ-WAF-004`, `REQ-WAF-005`, `REQ-WAF-006`, `REQ-WAF-007`, `REQ-WAF-008`, `REQ-WAF-009`, `REQ-WAF-010`, `REQ-WAF-011`, `REQ-WAF-012`, `REQ-RATE-004`, `REQ-RATE-010`, `REQ-RATE-012`, `REQ-API-007`, `REQ-UI-007`
 
-**Sayı:** 15
+**Sayı:** 16
 
 ## 3. Teknik uyumluluk (gizlenmez)
 
@@ -40,7 +40,7 @@
 | 4.4 | Exception overlay generator | WAF-007,008 |
 | 4.5 | Audit log → event ingest + mask | WAF-009,010,012 |
 | 4.6 | Tuning UX (event → exception) | WAF-011 |
-| 4.7 | Bad bot rules | RATE-004 |
+| 4.7 | Bad bot rules | RATE-004, RATE-012 |
 | 4.8 | API + UI | API-007, UI-007 |
 | 4.9 | Attack suite (SQLi/XSS sample) | WAF-003,004 |
 | 4.10 | P01→P04 imaj migration runbook | OPS |
@@ -61,6 +61,7 @@
 - [x] Event detayında secret/password maskeli (unit)
 - [x] UI’dan mode değiştir → apply → doğrulanır
 - [x] UA allowlist (REQ-RATE-010) — bad-bot skipAfter + panel
+- [ ] Panel bad-bot listesi (REQ-RATE-012) — unit geçti; tarayıcı smoke açık
 - [x] ModSec global ayarlar + özel kurallar (REQ-WAF-017/018); Gelişmiş sekmesinde Global / Özel ModSecurity ayrı alt sekmeler
 
 ## 7. Doğrulama testleri

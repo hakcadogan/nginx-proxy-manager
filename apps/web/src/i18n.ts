@@ -77,6 +77,12 @@ const resources = {
       paranoia: "Paranoia seviyesi",
       exceptions: "İstisnalar",
       addException: "İstisna ekle",
+      badBotTitle: "Bad bot UA listesi",
+      badBotHint:
+        "Satır başına bir ifade. User-Agent bu ifadeyi içeriyorsa kural 1000100 isteği 403 ile keser. Boş liste kuralı kapatır. Serbest regex yoktur.",
+      badBotRestore: "Varsayılan listeyi getir",
+      saveBadBot: "Bad bot listesini kaydet",
+      badBotSaved: "Bad bot listesi kaydedildi ve uygulandı",
       uaAllowlistTitle: "User-Agent allowlist",
       uaAllowlistHint:
         "Bu ifadeler User-Agent içinde geçiyorsa NSP bad-bot kuralı (1000100) atlanır. Tam CRS kapatılmaz. CrowdSec IP ban’ı için IDS allowlist kullanın.",
@@ -718,6 +724,8 @@ const resources = {
         "Global ModSecurity ayarları (audit/debug/body limit). SecRuleEngine WAF motor modundan gelir; burada değil.",
       helpCustomRules:
         "Yalnızca SecRule/SecAction/SecMarker/Remove* satırları. Include yasak; validate + apply sonrası yüklenir. Engelleme için deny kullanın.",
+      helpBadBot:
+        "Liste panelden değişir ve config apply ile nginx volume’una yazılır. Docker build gerekmez. UA allowlist bu kuralı yalnızca eşleşen istemci için atlar.",
       helpUaAllowlist:
         "User-Agent alt dizgileri NSP bad-bot kuralını (1000100) atlar; CRS’i kapatmaz. IP ban için IDS allowlist kullanın.",
       helpIpAllowlist:
@@ -823,6 +831,12 @@ const resources = {
       paranoia: "Paranoia level",
       exceptions: "Exceptions",
       addException: "Add exception",
+      badBotTitle: "Bad bot UA list",
+      badBotHint:
+        "One phrase per line. If the User-Agent contains the phrase, rule 1000100 denies the request with 403. An empty list disables the rule. Free regex is not allowed.",
+      badBotRestore: "Load default list",
+      saveBadBot: "Save bad bot list",
+      badBotSaved: "Bad bot list saved and applied",
       uaAllowlistTitle: "User-Agent allowlist",
       uaAllowlistHint:
         "If the User-Agent contains any of these phrases, the NSP bad-bot rule (1000100) is skipped. This does not disable CRS. For CrowdSec IP bans use the IDS allowlist.",
@@ -1463,6 +1477,8 @@ const resources = {
         "Global ModSecurity settings (audit/debug/body limit). SecRuleEngine comes from WAF engine mode, not this form.",
       helpCustomRules:
         "Only SecRule/SecAction/SecMarker/Remove* lines. Include is forbidden; loaded after validate + apply. Use deny to block.",
+      helpBadBot:
+        "The list is edited in the panel and written to the nginx volume on config apply. A Docker rebuild is not required. The UA allowlist skips this rule only for matching clients.",
       helpUaAllowlist:
         "User-Agent substrings skip the NSP bad-bot rule (1000100); they do not disable CRS. Use IDS allowlist for IP bans.",
       helpIpAllowlist:

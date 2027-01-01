@@ -3,7 +3,7 @@
 **Versiyon:** 1.1.0  
 **Durum:** P08 asistan uygulaması; tarayıcı smoke açık  
 **Son güncelleme:** 2027-01-01  
-**Toplam gereksinim:** 214
+**Toplam gereksinim:** 215
 
 Bu belge proje kapsamının **tek kaynağıdır**. Her gereksinimin benzersiz ID’si, aşaması, modülü, bağımlılığı, kabul kriteri ve doğrulama testi vardır. Hiçbir gereksinim plansız bırakılmaz.
 
@@ -201,8 +201,11 @@ Bu belge proje kapsamının **tek kaynağıdır**. Her gereksinimin benzersiz ID
 | REQ-RATE-009 | Rate profil CRUD API/UI | P01 | rate | REQ-RATE-003 | VERIFIED | Oluştur/güncelle/sil | API smoke |
 | REQ-RATE-010 | User-Agent allowlist (iyi bot / izleme) | P04 | rate | REQ-RATE-004 | VERIFIED | Allowlist UA, bad-bot kuralını (1000100) atlar; serbest regex yok | Unit + apply smoke |
 | REQ-RATE-011 | Statik ve dinamik istekler için ayrı rate limit | P07 | rate | REQ-RATE-003, REQ-RATE-008 | IMPLEMENTED | Host’ta statik profil + yol listesi; istek hem yol altında hem izinli uzantıda ise statik kova, değilse dinamik kova | Config unit |
+| REQ-RATE-012 | Panelden yönetilen bad-bot UA listesi | P04 | rate | REQ-RATE-004 | IMPLEMENTED | Liste `platform_settings` + `/var/lib/nsp/modsec/bad-bots.txt`; kural 1000100 bu dosyayı okur; Docker rebuild gerekmez | Unit |
 
 **Teknik not (UA allowlist):** Desenler `@pmFromFile` substring eşleşmesi (ModSec). CrowdSec IP ban’ını kaldırmaz — tarayıcı botları için gerekirse IDS allowlist (IP) ayrı kullanılır.
+
+**Teknik not (bad-bot listesi, REQ-RATE-012):** Varsayılan liste önceki imaj dosyasındaki ifadelerdir. Kayıt `GET/PUT /api/v1/waf/bad-bots` ile yapılır; aynı substring doğrulaması UA allowlist ile paylaşılır. Boş liste kural 1000100’ü overlay’den çıkarır. Apply dosyayı volume’a yazar ve `nginx -t` sonrası reload eder.
 
 **Teknik not (statik rate, REQ-RATE-011):** Host dinamik profili HTML/PHP/API isteklerini sayar. Statik profil yalnızca host’ta yazılan yol öneklerinin altında ve `css|js|mjs|map|jpg|jpeg|png|gif|webp|avif|svg|ico|woff|woff2|ttf|otf` uzantılı istekleri sayar. `/` tek başına statik yol olamaz; `/login.php/.css` dinamik kovada kalır. Login/register sıkı limiti mevcut location profiliyle verilir. Trusted proxy yoksa iki limit de yazılmaz.
 
@@ -404,12 +407,12 @@ Bu belge proje kapsamının **tek kaynağıdır**. Her gereksinimin benzersiz ID
 | P01 MVP | 61 | `plans/PHASE_01_MVP.md` |
 | P02 SSL | 15 | `plans/PHASE_02_SSL.md` |
 | P03 LB | 14 | `plans/PHASE_03_LOAD_BALANCER.md` |
-| P04 WAF | 15 | `plans/PHASE_04_WAF.md` |
+| P04 WAF | 16 | `plans/PHASE_04_WAF.md` |
 | P05 IDS | 14 | `plans/PHASE_05_IDS_IPS.md` |
 | P06 Production | 28 | `plans/PHASE_06_PRODUCTION.md` |
 | P07 Firewall | 14 | `plans/PHASE_07_FIREWALL.md` |
 | P08 Asistan | 12 | `plans/PHASE_08_ASSISTANT.md` |
-| **Toplam** | **214** | birincil REQ satırı |
+| **Toplam** | **215** | birincil REQ satırı |
 
 Detaylı ID listeleri her `PHASE_*.md` içinde tek tek yazılır. `REQ-QA-009` her aşamada doğrulanır.
 

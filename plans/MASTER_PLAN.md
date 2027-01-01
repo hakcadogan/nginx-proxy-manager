@@ -5,7 +5,7 @@
 **Önceki:** `PHASE_06_PRODUCTION` (**GATE_PASSED** — QA-010 sign-off bekliyor)  
 **Versiyon:** 1.9.1  
 **Tarih:** 2026-12-11  
-**Kapsam kaynağı:** `docs/REQUIREMENTS.md` (214 REQ)
+**Kapsam kaynağı:** `docs/REQUIREMENTS.md` (215 REQ)
 
 ## 1. Ürün hedefi
 
@@ -76,6 +76,7 @@ P01 MVP ──► P02 SSL ──► P03 LB ──► P04 WAF ──► P05 IDS/I
 | RISK-29 | Firewall agent IPv6 kaynağı `ip saddr` yazar | nft apply 500 + rollback; IPv6 kuralı yüklenmez | IPv6 için `ip6 saddr`/`daddr`; host agent yeniden kurulmadan eski binary kalır | P07 |
 | RISK-30 | Asistan prompt’una secret, ham log veya model anahtarı düşer | Kimlik ve operasyon verisi sızar | Allowlist araçlar; maskeleme; anahtar yalnız sunucu secret; leak testi | P08 |
 | RISK-31 | Asistan yazma uydurup apply eder | İstenmeyen ban, exception veya firewall değişimi | Mutasyon aracı yok; taslak mevcut formda kalır; apply mevcut kapıda | P08 |
+| RISK-32 | Panel bad-bot listesi boş kaydedilir | Bilinen tarayıcı/araç UA’ları 1000100 ile kesilmez | Boş liste kuralı bilinçli kapatır; varsayılanlar panelde geri yüklenebilir; değişiklik auditlenir | P04 |
 
 ## 5. Tanım: “bitti” (Definition of Done)
 
@@ -155,4 +156,5 @@ Kodlamaya geçiş: **kullanıcı onayı sonrası** ve yalnızca aktif aşama.
 | 2027-01-01 | REQ-UI-010: özet ekranındaki kullanıcı/üye sağlığı şeridi kaldırıldı; son 24 saat istek, durum kodu ve güvenlik olayı grafikleri eklendi. Açık panel sunucu sürümünde kaldı; tarayıcı smoke giriş engeli nedeniyle açık |
 | 2027-01-01 | P08 asistan planı yazıldı: `REQ-AI-*` PLANNED. Aktif aşama P07 kaldı; kod yazılmadı |
 | 2027-01-01 | P08 asistan kodu: salt okunur sohbet, maskeli bağlam, Admin ayarı. Durum IMPLEMENTED; tarayıcı smoke açık. Sunucuya yüklenmedi |
+| 2027-01-01 | REQ-RATE-012: bad-bot UA listesi panelden yönetilir; kural 1000100 volume dosyasını okur. Durum IMPLEMENTED; tarayıcı smoke açık. Sunucuya yüklenmedi |
 | 2026-10-23 | REQ-LB-008: elle disable (`admin_disabled`) health probe ile geri açılmaz |

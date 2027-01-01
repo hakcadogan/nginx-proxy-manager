@@ -124,6 +124,7 @@ Upstream değişiklikleri conf regenerate + reload gerektirir.
 - Modlar: `DetectionOnly` vs `On` (blocking).
 - Audit log → parser → `security_events` (maskeleme ile).
 - IP allowlist (`data`/settings → `modsec/ip-allowlist.txt`): `REMOTE_ADDR` eşleşince `ctl:ruleEngine=Off` (CRS bypass; IDS deny ayrı).
+- Bad-bot UA listesi (`platform_settings` `waf_bad_bot_ua` → `modsec/bad-bots.txt`): kural 1000100 volume dosyasını okur (`REQ-RATE-012`). UA allowlist yalnızca bu kuralı atlar.
 
 **Risk:** Connector/nginx ABI uyumsuzluğu imaj build’ini kırabilir; CI’da imaj smoke zorunlu.
 

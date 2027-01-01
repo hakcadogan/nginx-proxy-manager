@@ -74,6 +74,7 @@
 - Yeni hostlarda WAF default: **Detection Only** (false-positive öğrenme), production checklist’te Blocking’e geçiş adımı (`REQ-QA-010`).
 - WAF exception’lar auditlenir; geniş `remove by tag` dikkatle.
 - WAF IP allowlist tüm ModSec’i o istemci için kapatır (`ruleEngine=Off`) — dar tutun; auditlenir; IDS allowlist ile karıştırılmamalı.
+- Bad-bot UA listesi panelden düzenlenir (`REQ-RATE-012`); ifadeler allowlist regex ile doğrulanır; boş liste 1000100’ü kapatır ve auditlenir.
 - Host access list (`REQ-PROXY-023`) nginx 403 üretir; IDS global deny ve WAF IP allowlist’ten ayrıdır. Cloudflare-only için `match_source=peer` + trusted_proxies=CF CIDR; `client` ile CF kenar IP’si eşleşmez.
 - CrowdSec allowlist kötüye kullanımına karşı Admin/Operator ayrımı.
 - Güvenlik olaylarında hassas payload **maskelenir** (`REQ-WAF-010`).

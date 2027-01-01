@@ -91,6 +91,9 @@ func (h *ConfigHandler) renderDesired(ctx context.Context) (string, string, erro
 	if err := WriteUAAllowlistFile(h.Cfg.ModsecDir, wafIn.UAAllowlist); err != nil {
 		return "", "", fmt.Errorf("write ua allowlist: %w", err)
 	}
+	if err := WriteBadBotFile(h.Cfg.ModsecDir, nginxcfg.EffectiveBadBotPatterns(wafIn.BadBotUA)); err != nil {
+		return "", "", fmt.Errorf("write bad bot list: %w", err)
+	}
 	if err := WriteIPAllowlistFile(h.Cfg.ModsecDir, wafIn.IPAllowlist); err != nil {
 		return "", "", fmt.Errorf("write waf ip allowlist: %w", err)
 	}
@@ -156,6 +159,7 @@ func (h *ConfigHandler) buildWAFInput(ctx context.Context) (*nginxcfg.WAFRenderI
 		domains[ho.ID.String()] = nginxcfg.HostServerNames(ho.PrimaryDomain, ho.Aliases)
 	}
 	uaRaw, _ := h.Store.GetSetting(ctx, settingUAAllowlist)
+	badBotRaw, _ := h.Store.GetSetting(ctx, settingBadBotUA)
 	ipRaw, _ := h.Store.GetSetting(ctx, settingIPAllowlist)
 	modsec := nginxcfg.DefaultModSecGlobalSettings()
 	if raw, _ := h.Store.GetSetting(ctx, settingModSecGlobal); raw != "" {
@@ -177,6 +181,7 @@ func (h *ConfigHandler) buildWAFInput(ctx context.Context) (*nginxcfg.WAFRenderI
 	return &nginxcfg.WAFRenderInput{
 		Global: global, HostPolicy: hostPol, Exceptions: ex, HostDomains: domains,
 		UAAllowlist:    parseUAAllowlistSetting(uaRaw),
+		BadBotUA:       parseBadBotSetting(badBotRaw),
 		IPAllowlist:    parseIPAllowlistSetting(ipRaw),
 		ModSecSettings: modsec,
 		CustomRules:    custom,

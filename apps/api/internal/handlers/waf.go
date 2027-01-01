@@ -26,6 +26,7 @@ type WAFHandler struct {
 
 const (
 	settingUAAllowlist      = "waf_ua_allowlist"
+	settingBadBotUA         = "waf_bad_bot_ua"
 	settingIPAllowlist      = "waf_ip_allowlist"
 	settingModSecGlobal     = "waf_modsec_settings"
 	settingCustomRules      = "waf_custom_rules"
@@ -552,6 +553,32 @@ func WriteUAAllowlistFile(dir string, patterns []string) error {
 	return os.Rename(tmp, path)
 }
 
+func WriteBadBotFile(dir string, patterns []string) error {
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
+	path := filepath.Join(dir, "bad-bots.txt")
+	tmp := path + ".tmp"
+	if err := os.WriteFile(tmp, []byte(nginxcfg.FormatBadBotFile(patterns)), 0o644); err != nil {
+		return err
+	}
+	return os.Rename(tmp, path)
+}
+
+func parseBadBotSetting(raw string) []string {
+	if strings.TrimSpace(raw) == "" {
+		return append([]string(nil), nginxcfg.DefaultBadBotPatterns...)
+	}
+	var patterns []string
+	if err := json.Unmarshal([]byte(raw), &patterns); err != nil {
+		return append([]string(nil), nginxcfg.DefaultBadBotPatterns...)
+	}
+	if patterns == nil {
+		patterns = []string{}
+	}
+	return nginxcfg.NormalizeUAAllowlist(patterns)
+}
+
 func WriteIPAllowlistFile(dir string, entries []string) error {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
@@ -593,6 +620,49 @@ func parseIPAllowlistSetting(raw string) []string {
 		lines = append(lines, line)
 	}
 	return nginxcfg.NormalizeIPAllowlist(lines)
+}
+
+func (h *WAFHandler) GetBadBots(w http.ResponseWriter, r *http.Request) {
+	raw, _ := h.Store.GetSetting(r.Context(), settingBadBotUA)
+	WriteJSON(w, http.StatusOK, map[string]any{
+		"patterns": parseBadBotSetting(raw),
+		"defaults": nginxcfg.DefaultBadBotPatterns,
+		"hint":     "Substring match against User-Agent; rule 1000100 denies matching clients. Empty list disables the rule.",
+	})
+}
+
+func (h *WAFHandler) PutBadBots(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Patterns []string `json:"patterns"`
+	}
+	if err := DecodeJSON(r, &body); err != nil {
+		WriteError(w, http.StatusBadRequest, "validation_failed", "invalid json")
+		return
+	}
+	if body.Patterns == nil {
+		body.Patterns = []string{}
+	}
+	if err := nginxcfg.ValidateUAAllowlistPatterns(body.Patterns); err != nil {
+		WriteError(w, http.StatusBadRequest, "validation_failed", err.Error())
+		return
+	}
+	patterns := nginxcfg.NormalizeUAAllowlist(body.Patterns)
+	raw, _ := json.Marshal(patterns)
+	if err := h.Store.SetSetting(r.Context(), settingBadBotUA, string(raw)); err != nil {
+		WriteError(w, http.StatusInternalServerError, "internal", "save failed")
+		return
+	}
+	if err := WriteBadBotFile(h.modsecDir(), patterns); err != nil {
+		WriteError(w, http.StatusInternalServerError, "internal", "write bad bot file failed")
+		return
+	}
+	writeAudit(h.Store, r, "waf.bad_bot_ua", "platform_settings", settingBadBotUA, map[string]any{
+		"count": len(patterns),
+	})
+	if h.ApplyHook != nil {
+		h.ApplyHook(r)
+	}
+	WriteJSON(w, http.StatusOK, map[string]any{"patterns": patterns, "saved": true})
 }
 
 func (h *WAFHandler) GetUAAllowlist(w http.ResponseWriter, r *http.Request) {

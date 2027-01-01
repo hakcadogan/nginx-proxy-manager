@@ -503,6 +503,20 @@ paths:
           schema: { type: integer }
       responses:
         "200": { description: OK }
+  /waf/bad-bots:
+    get:
+      summary: Bad bot UA list (REQ-RATE-012)
+      operationId: getWafBadBots
+      security: [{ cookieAuth: [] }]
+      responses:
+        "200": { description: OK }
+    put:
+      summary: Update bad bot UA list (REQ-RATE-012)
+      operationId: putWafBadBots
+      security: [{ cookieAuth: [] }]
+      responses:
+        "200": { description: OK }
+        "400": { description: Validation failed }
   /waf/events/{id}/suggest-exception:
     get:
       summary: Tuning suggestion from event (REQ-WAF-011)

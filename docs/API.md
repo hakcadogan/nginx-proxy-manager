@@ -108,6 +108,7 @@ Host gövdesi (REQ-PROXY-013): `hsts_max_age` (0\|1–12 ay saniye değerleri), 
 | GET/POST/PATCH/DELETE | `/waf/exceptions` | P04 | REQ-WAF-007 | PATCH `{id}`: rule_id, path, arg, reason, host_id, enabled |
 | GET | `/waf/crs-rules` | P04 | REQ-WAF-007 | CRS katalog; `q`/`category`/`enabled`/`page` |
 | PATCH | `/waf/crs-rules/{id}` | P04 | REQ-WAF-007 | `{ "enabled": true\|false }` → SecRuleRemoveById |
+| GET/PUT | `/waf/bad-bots` | P04 | REQ-RATE-012 | `{ patterns: string[] }` — kural 1000100 deny listesi; boş liste kuralı kapatır |
 | GET/PUT | `/waf/ua-allowlist` | P04 | REQ-RATE-010 | `{ patterns: string[] }` — bad-bot kuralı istisnası |
 | GET/PUT | `/waf/ip-allowlist` | P06 | REQ-WAF-019 | `{ entries: string[] }` — IP/CIDR; ModSec `ruleEngine=Off` |
 | GET/PUT | `/waf/modsec-settings` | P04 | REQ-WAF-017 | allowlist audit/debug/body ayarları |
