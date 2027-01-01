@@ -2,7 +2,7 @@
 
 **Versiyon:** 1.1.0  
 **Durum:** Planlama (P07 firewall planlandı; uygulama onayı bekliyor)  
-**Son güncelleme:** 2026-12-31  
+**Son güncelleme:** 2027-01-01  
 **Toplam gereksinim:** 168
 
 Bu belge proje kapsamının **tek kaynağıdır**. Her gereksinimin benzersiz ID’si, aşaması, modülü, bağımlılığı, kabul kriteri ve doğrulama testi vardır. Hiçbir gereksinim plansız bırakılmaz.
@@ -242,13 +242,13 @@ Bu belge proje kapsamının **tek kaynağıdır**. Her gereksinimin benzersiz ID
 | REQ-UI-007 | WAF politika ve olay ekranları | P04 | ui | REQ-API-007 | IMPLEMENTED | Sekmeli UI + CRS kural listesi aktif/pasif; Gelişmiş altında Global / Özel ModSecurity sekmeleri | E2E |
 | REQ-UI-008 | IDS/IP politika ekranları | P05 | ui | REQ-API-008 | VERIFIED | Ban/allow/deny | E2E |
 | REQ-UI-009 | Kullanıcı / rol yönetimi UI | P06 | ui | REQ-AUTH-003 | VERIFIED | RBAC yönetimi | E2E |
-| REQ-UI-010 | Dashboard (metrik özeti) | P06 | ui | REQ-OBS-001 | VERIFIED | Temel KPI’lar | UI test |
+| REQ-UI-010 | Dashboard (metrik özeti) | P06 | ui | REQ-OBS-001 | IMPLEMENTED | Temel KPI’lar; özet altında son 24 saat istek, durum kodu ve güvenlik olayı grafikleri | UI test + `dashstats` unit |
 | REQ-UI-011 | Erişilebilir form validasyonu | P01 | ui | REQ-UI-001 | VERIFIED | Hatalar kullanıcıya | Component test |
 | REQ-UI-012 | Oturum timeout / yeniden giriş | P01 | ui | REQ-AUTH-002 | VERIFIED | Expire sonrası login | E2E |
 | REQ-UI-013 | Access list yönetim + host atama UI | P06 | ui | REQ-API-015, REQ-UI-003 | IMPLEMENTED | Liste CRUD, Cloudflare preset, host select | UI smoke |
 | REQ-UI-014 | Host firewall yönetim UI | P07 | ui | REQ-API-016, REQ-UI-001 | IMPLEMENTED | Durum, IP/port grupları, kural CRUD+düzenle+↑↓ sıra, kaynak ve hedef (tümü/CIDR/IP grubu), apply/rollback, stop/start/restart/reload | UI smoke |
 
-**Teknik not (UI, 2026-12-24):** IDS/IPS ban, allow, deny, geçmiş ve zaman çizelgesi listeleri sayfa açılışında yüklenir; anlık poll yoktur. Arama kutusunun yanında yenile ikonu listeyi yeniden çeker (`REQ-IDS-009`, `REQ-UI-008`). WAF Gelişmiş sekmesi Global ModSecurity (ayarlar + IP/UA allowlist) ile Özel ModSecurity kurallarını ayrı alt sekmelerde gösterir (`REQ-UI-007`, `REQ-WAF-017`, `REQ-WAF-018`). Özet ekranı host, pool, üye ve sertifika kartlarını gösterir; kalan gün ve konfigürasyon kartları yoktur (`REQ-UI-010`). Konfigürasyon sürüm listesi son 30 kaydı tutar (`REQ-CFG-004`). Yük dengeleme, access list, rate limit ve SSL satırlarında düzenle/sil işlemleri ikon düğmedir. Yerel panel giriş ekranı açıldı; özet, konfigürasyon, yük dengeleme, access list, rate limit ve SSL ekranlarının tarayıcı smoke’u yerel `admin@example.com` parolası bilinmediği için yapılmadı. Durum etiketleri bu yüzden değiştirilmedi.
+**Teknik not (UI, 2026-12-24):** IDS/IPS ban, allow, deny, geçmiş ve zaman çizelgesi listeleri sayfa açılışında yüklenir; anlık poll yoktur. Arama kutusunun yanında yenile ikonu listeyi yeniden çeker (`REQ-IDS-009`, `REQ-UI-008`). WAF Gelişmiş sekmesi Global ModSecurity (ayarlar + IP/UA allowlist) ile Özel ModSecurity kurallarını ayrı alt sekmelerde gösterir (`REQ-UI-007`, `REQ-WAF-017`, `REQ-WAF-018`). Özet ekranı host, pool, üye ve sertifika kartlarını gösterir; kalan gün ve konfigürasyon kartları yoktur (`REQ-UI-010`). Kullanıcı sayısı ve üye sağlığı şeridi kaldırıldı; yerine `GET /api/v1/dashboard/stats` ile son 24 saatin istek, durum kodu ve WAF/CrowdSec olay grafikleri gelir. Konfigürasyon sürüm listesi son 30 kaydı tutar (`REQ-CFG-004`). Yük dengeleme, access list, rate limit ve SSL satırlarında düzenle/sil işlemleri ikon düğmedir. Yerel yeni panel giriş ekranı açıldı; grafiklerin oturumlu tarayıcı smoke’u yerel `admin@example.com` parolası bilinmediği için yapılmadı. `https://localhost:28080` üzerindeki açık panel sunucu sürümünü gösterir ve şerit hâlâ oradadır. Durum `IMPLEMENTED` kaldı.
 
 **Teknik not (FW UI, 2026-12-26):** Kural formu iki satırdır: üstte aksiyon, yön, protokol, öncelik; altta kaynak, hedef, kaynak port ve hedef port. Kaynak/hedef tümü, CIDR veya IP grubu; portlar tümü, tek değer veya port grubu (`REQ-FW-005`, `REQ-UI-014`). Apply `sport` ve `dport` olarak agent’a iletir. Düzenle, kural formuna kaydırır. Pasif kurallar kırmızı satırdır. Kural kaydı, silme ve sıra değişiminden sonra Uygula gerektiği belirtilir. Tarayıcı smoke yerel giriş parolası bilinmediği için açık; durum etiketleri değişmedi.
 

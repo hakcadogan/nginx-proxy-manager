@@ -25,6 +25,8 @@ Bu belge uygulama öncesi **sözleşme iskeletidir**. Kesin şemalar OpenAPI’d
 | GET | `/health` | P01 | REQ-API-001 |
 | GET | `/version` | P01 | REQ-API-001 |
 | GET | `/metrics` | P06 | REQ-OBS-001 |
+| GET | `/dashboard` | P06 | REQ-UI-010 | KPI özeti |
+| GET | `/dashboard/stats` | P06 | REQ-UI-010 | Son 24 saat istek, durum kodu ve güvenlik olayı serileri |
 
 ## Auth
 
@@ -215,3 +217,4 @@ Host `firewall-agent` (Compose dışı): `GET /health`, `GET /v1/status`, `GET /
 - **P05 IDS:** Bouncer = kontrol düzlemi nginx deny sync (Lua/firewall yok). LAPI host’a publish edilmez. Fail-closed varsayılan. Birleşik olaylar: `GET /security-events?source=waf|crowdsec`.
 - **REQ-RATE-011:** Host `static_rate_limit_profile_id` ve `static_rate_paths` alır. Statik location kendi `limit_req` bölgesini kullanır; diğer istekler host profilinde kalır.
 - **P07 firewall IPv6:** Kural kaynağı/hedefi IPv6 olabilir. Apply host agent’ta nft `ip6 saddr`/`ip6 daddr` üretir; API netfilter çağırmaz.
+- **REQ-UI-010:** `GET /dashboard/stats` proxy access loglarından saatlik istek ve durum kodu, `security_events` tablosundan saatlik WAF/CrowdSec sayısı döner. Yanıt ham log satırı veya istemci IP içermez.

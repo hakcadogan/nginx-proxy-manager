@@ -147,4 +147,5 @@ Kodlamaya geçiş: **kullanıcı onayı sonrası** ve yalnızca aktif aşama.
 | 2026-12-26 | REQ-WAF-008/REQ-PROXY-011: host kapsamlı WAF istisnası primary domain ile alias’ları birlikte eşler |
 | 2026-12-27 | REQ-RATE-011: host statik profili ve yol listesi; CSS/JS/resim dinamik kovadan ayrılır. Tarayıcı smoke giriş engeli nedeniyle açık |
 | 2026-12-31 | REQ-FW-005/006: nft apply IPv6 kaynağı `ip6 saddr` yazar; IPv6 kurallar `ip6tables` DOCKER-USER’a gider. Host agent kurulumu bekliyor |
+| 2027-01-01 | REQ-UI-010: özet ekranındaki kullanıcı/üye sağlığı şeridi kaldırıldı; son 24 saat istek, durum kodu ve güvenlik olayı grafikleri eklendi. Açık panel sunucu sürümünde kaldı; tarayıcı smoke giriş engeli nedeniyle açık |
 | 2026-10-23 | REQ-LB-008: elle disable (`admin_disabled`) health probe ile geri açılmaz |

@@ -163,6 +163,7 @@ func New(cfg config.Config, store *db.Store, sessions *auth.SessionStore, log *s
 	mux.Handle("POST /api/v1/backup/restore", protect(auth.PermConfigWrite, bakH.Restore))
 	mux.Handle("POST /api/v1/ops/retention", protect(auth.PermConfigWrite, bakH.Retention))
 	mux.Handle("GET /api/v1/dashboard", protect(auth.PermHostsRead, dashH.Summary))
+	mux.Handle("GET /api/v1/dashboard/stats", protect(auth.PermHostsRead, dashH.Stats))
 
 	mux.Handle("GET /api/v1/certificates", protect(auth.PermHostsRead, certH.List))
 	mux.Handle("GET /api/v1/certificates/{id}", protect(auth.PermHostsRead, certH.Get))

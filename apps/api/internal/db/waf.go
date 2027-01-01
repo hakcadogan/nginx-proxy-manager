@@ -344,6 +344,35 @@ func scanWAFException(row scannable) (models.WAFException, error) {
 	return e, err
 }
 
+// EventHourCount is one hourly security-event bucket for the dashboard (REQ-UI-010).
+type EventHourCount struct {
+	Hour   time.Time
+	Source string
+	Count  int
+}
+
+func (s *Store) CountSecurityEventsByHour(ctx context.Context, since time.Time) ([]EventHourCount, error) {
+	rows, err := s.Pool.Query(ctx, `
+		SELECT date_trunc('hour', created_at) AS h, source, COUNT(*)::int
+		FROM security_events
+		WHERE created_at >= $1
+		GROUP BY 1, 2
+		ORDER BY 1`, since)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []EventHourCount
+	for rows.Next() {
+		var row EventHourCount
+		if err := rows.Scan(&row.Hour, &row.Source, &row.Count); err != nil {
+			return nil, err
+		}
+		out = append(out, row)
+	}
+	return out, rows.Err()
+}
+
 func scanSecurityEvent(row scannable) (models.SecurityEvent, error) {
 	var ev models.SecurityEvent
 	err := row.Scan(&ev.ID, &ev.Source, &ev.HostID, &ev.Domain, &ev.RuleID, &ev.Severity, &ev.Message, &ev.URI, &ev.Method, &ev.ClientIP, &ev.PayloadSummary, &ev.UniqueID, &ev.CreatedAt)

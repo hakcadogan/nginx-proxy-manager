@@ -86,7 +86,7 @@
 ## 7. Riskler
 
 Operasyonel karmaşıklık (RISK-11); MFA kayıp kurtarma prosedürü; backup’ta private key sızıntısı (şifreleme/erişim kontrolü) — key’ler backup JSON’da yok.
-REQ-UI-010: özet ekranı host/pool/üye/sertifika kartları; kalan gün ve konfigürasyon kartı yok. Tarayıcı smoke yerel giriş parolası bilinmediği için açık.
+REQ-UI-010: özet ekranı host/pool/üye/sertifika kartları; kalan gün ve konfigürasyon kartı yok. Kullanıcı/üye sağlığı şeridi yerine son 24 saat grafikleri. Tarayıcı smoke yerel giriş parolası bilinmediği için açık; açık `localhost:28080` paneli henüz sunucu sürümüdür.
 
 ## 8. Çıkış
 

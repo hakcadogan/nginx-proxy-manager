@@ -131,6 +131,11 @@ const resources = {
       dashHealth: "Üye sağlığı",
       dashMembersOk: "Tüm üyeler ayakta",
       dashMembersDown: "{{count}} üye düşük",
+      dashReqChart: "İstekler",
+      dashStatusChart: "Durum kodları",
+      dashEventChart: "Güvenlik olayları",
+      dashLast24h: "Son 24 saat",
+      dashChartEmpty: "Bu aralıkta kayıt yok",
       users: "Kullanıcılar",
       createUser: "Kullanıcı oluştur",
       role: "Rol",
@@ -531,7 +536,7 @@ const resources = {
       openMenu: "Menüyü aç",
       closeMenu: "Menüyü kapat",
       helpDashboard:
-        "Sistem özeti: host, yük dengeleme ve sertifika sayıları. Kartlar ilgili ekrana gider.",
+        "Sistem özeti: host, yük dengeleme ve sertifika sayıları. Altında son 24 saatin istek, durum kodu ve güvenlik olayı grafikleri vardır.",
       helpHosts:
         "Ters proxy host’ları: domain → upstream/pool, SSL, WAF, log ve gelişmiş seçenekler. Kayıt sonrası conf otomatik uygulanabilir.",
       helpLB:
@@ -854,6 +859,11 @@ const resources = {
       dashHealth: "Member health",
       dashMembersOk: "All members up",
       dashMembersDown: "{{count}} members down",
+      dashReqChart: "Requests",
+      dashStatusChart: "Status codes",
+      dashEventChart: "Security events",
+      dashLast24h: "Last 24 hours",
+      dashChartEmpty: "No records in this window",
       users: "Users",
       createUser: "Create user",
       role: "Role",
@@ -1254,7 +1264,7 @@ const resources = {
       openMenu: "Open menu",
       closeMenu: "Close menu",
       helpDashboard:
-        "System overview: hosts, load balancing, and certificate counts. Cards open the related screen.",
+        "System overview: hosts, load balancing, and certificate counts. Below are the last 24 hours of requests, status codes, and security events.",
       helpHosts:
         "Reverse-proxy hosts: domain → upstream/pool, SSL, WAF, logs, advanced options. Apply may run after save.",
       helpLB:
