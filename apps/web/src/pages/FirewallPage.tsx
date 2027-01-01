@@ -1,4 +1,5 @@
 import { FormEvent, useEffect, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { api } from "../api";
 import HelpTip from "../components/HelpTip";
@@ -109,6 +110,7 @@ function ruleToForm(r: FWRule): RuleForm {
 
 export default function FirewallPage() {
   const { t } = useTranslation();
+  const [params] = useSearchParams();
   const [tab, setTab] = useState<Tab>("rules");
   const [status, setStatus] = useState<Status | null>(null);
   const [rules, setRules] = useState<FWRule[]>([]);
@@ -126,6 +128,23 @@ export default function FirewallPage() {
   const [portName, setPortName] = useState("");
   const [portProto, setPortProto] = useState("tcp");
   const [portMembers, setPortMembers] = useState("");
+
+  useEffect(() => {
+    if (params.get("draft") !== "1") return;
+    const source = params.get("source") || "";
+    const action = params.get("action") || "drop";
+    const direction = params.get("direction") || "in";
+    setTab("rules");
+    setEditingRuleId(null);
+    setRuleForm({
+      ...emptyRule(),
+      name: params.get("name") || "",
+      action: action === "accept" || action === "reject" || action === "drop" ? action : "drop",
+      direction: direction === "out" || direction === "forward" || direction === "in" ? direction : "in",
+      source_kind: source ? "cidr" : "any",
+      source_value: source,
+    });
+  }, [params]);
 
   function parseMgmtList(raw: string): string[] {
     return raw

@@ -39,6 +39,8 @@ type Config struct {
 	IDSFailOpen          bool
 	FirewallAgentURL     string
 	FirewallAgentToken   string
+	AssistantAPIKey      string
+	AssistantKeyFile     string
 }
 
 func Load() (Config, error) {
@@ -73,6 +75,8 @@ func Load() (Config, error) {
 		IDSFailOpen:        boolEnv("IDS_FAIL_OPEN", false),
 		FirewallAgentURL:   getenv("FIREWALL_AGENT_URL", ""),
 		FirewallAgentToken: os.Getenv("FIREWALL_AGENT_TOKEN"),
+		AssistantAPIKey:    os.Getenv("ASSISTANT_API_KEY"),
+		AssistantKeyFile:   getenv("ASSISTANT_KEY_FILE", "/var/lib/nsp/assistant.key"),
 	}
 	if cfg.DatabaseURL == "" {
 		return cfg, fmt.Errorf("DATABASE_URL is required")

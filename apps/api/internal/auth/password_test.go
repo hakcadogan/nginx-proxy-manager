@@ -34,6 +34,10 @@ func TestRBACMatrix(t *testing.T) {
 		{models.RoleViewer, PermHostsRead, true},
 		{models.RoleOperator, PermConfigWrite, true},
 		{models.RoleViewer, PermConfigWrite, false},
+		{models.RoleViewer, PermAssistantUse, true},
+		{models.RoleViewer, PermAssistantWrite, false},
+		{models.RoleOperator, PermAssistantWrite, false},
+		{models.RoleAdmin, PermAssistantWrite, true},
 	}
 	for _, tc := range cases {
 		got := HasPermission(tc.role, tc.perm)

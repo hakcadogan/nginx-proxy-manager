@@ -18,6 +18,7 @@ import DashboardPage from "./pages/DashboardPage";
 import UsersPage from "./pages/UsersPage";
 import LogsPage from "./pages/LogsPage";
 import FirewallPage from "./pages/FirewallPage";
+import AssistantPage from "./pages/AssistantPage";
 import { getStoredTheme, setTheme, ThemeMode } from "./theme";
 
 const titles: Record<string, string> = {
@@ -33,6 +34,7 @@ const titles: Record<string, string> = {
   "/logs": "logs",
   "/firewall": "firewall",
   "/users": "users",
+  "/assistant": "assistant",
 };
 
 const pageHelp: Record<string, string> = {
@@ -48,6 +50,7 @@ const pageHelp: Record<string, string> = {
   "/logs": "helpLogs",
   "/firewall": "helpFirewall",
   "/users": "helpUsers",
+  "/assistant": "helpAssistant",
 };
 
 /** Return path after login; only same-origin relative paths. */
@@ -65,13 +68,22 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const [navOpen, setNavOpen] = useState(false);
   const [theme, setThemeState] = useState<ThemeMode>(() => getStoredTheme());
+  const [assistantOn, setAssistantOn] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
 
   useEffect(() => {
     api<{ user: User }>("/api/v1/auth/me")
-      .then((d) => setUser(d.user))
-      .catch(() => setUser(null))
+      .then((d) => {
+        setUser(d.user);
+        return api<{ enabled: boolean }>("/api/v1/assistant/status")
+          .then((s) => setAssistantOn(!!s.enabled))
+          .catch(() => setAssistantOn(false));
+      })
+      .catch(() => {
+        setUser(null);
+        setAssistantOn(false);
+      })
       .finally(() => setLoading(false));
   }, []);
 
@@ -149,7 +161,14 @@ export default function App() {
           user ? (
             <Navigate to={safeLoginNext(location.search)} replace />
           ) : (
-            <LoginPage onAuthed={(u) => setUser(u)} />
+            <LoginPage
+              onAuthed={(u) => {
+                setUser(u);
+                api<{ enabled: boolean }>("/api/v1/assistant/status")
+                  .then((s) => setAssistantOn(!!s.enabled))
+                  .catch(() => setAssistantOn(false));
+              }}
+            />
           )
         }
       />
@@ -198,6 +217,7 @@ export default function App() {
                   <NavLink to="/ssl">{t("ssl")}</NavLink>
                   <NavLink to="/config">{t("config")}</NavLink>
                   <NavLink to="/logs">{t("logs")}</NavLink>
+                  {(assistantOn || user.role === "admin") && <NavLink to="/assistant">{t("assistant")}</NavLink>}
                   {user.role === "admin" && <NavLink to="/firewall">{t("firewall")}</NavLink>}
                   {user.role === "admin" && <NavLink to="/users">{t("users")}</NavLink>}
                 </nav>
@@ -264,6 +284,7 @@ export default function App() {
                     <Route path="/logs" element={<LogsPage />} />
                     <Route path="/firewall" element={<FirewallPage />} />
                     <Route path="/users" element={<UsersPage currentUser={user} />} />
+                    <Route path="/assistant" element={<AssistantPage user={user} />} />
                   </Routes>
                 </main>
               </div>

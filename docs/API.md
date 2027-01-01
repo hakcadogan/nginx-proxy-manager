@@ -181,6 +181,17 @@ Host gövdesi (REQ-PROXY-013): `hsts_max_age` (0\|1–12 ay saniye değerleri), 
 
 Host `firewall-agent` (Compose dışı): `GET /health`, `GET /v1/status`, `GET /v1/rules`, `POST /v1/validate`, `POST /v1/apply`, `POST /v1/rollback`, `POST /v1/stop`, `POST /v1/start`, `POST /v1/restart`, `POST /v1/reload` — token zorunlu.
 
+## Asistan (P08)
+
+| Method | Path | Aşama | REQ |
+|--------|------|-------|-----|
+| GET | `/assistant/status` | P08 | REQ-AI-001 |
+| GET | `/settings/assistant` | P08 | REQ-AI-001 | Anahtar dönmez |
+| PUT | `/settings/assistant` | P08 | REQ-AI-001 | Yalnız Admin |
+| POST | `/assistant/chat` | P08 | REQ-AI-002 | Kapalıyken reddedilir; CSRF zorunlu |
+
+- **P08:** Sohbet allowlist okuma araçları kullanır. Yanıt secret içermez. Asistan apply çağırmaz.
+
 ## RBAC matrisi (özet)
 
 | Kaynak | Viewer | Operator | Admin |
@@ -192,6 +203,8 @@ Host `firewall-agent` (Compose dışı): `GET /health`, `GET /v1/status`, `GET /
 | waf/ids yazma | | ✓ | ✓ |
 | firewall okuma | | | ✓ |
 | firewall yazma / apply | | | ✓ |
+| asistan sohbet | ✓ | ✓ | ✓ |
+| asistan ayar yazma | | | ✓ |
 | users | | | ✓ |
 | backup/restore | | | ✓ |
 | bootstrap | özel tek sefer | | |

@@ -207,3 +207,15 @@ Panel ──► API (desired state) ──► firewall-agent (host) ──► nf
 - Multi-node HA control plane
 - GeoDNS / anycast
 - Windows/macOS host firewall
+
+## 15. Panel asistanı (P08)
+
+```
+Panel ──► API /assistant/chat ──► maskeli okuma araçları ──► model ucu
+                 │
+                 └── taslak önerisi; kayıt ve apply mevcut uçlarda kalır
+```
+
+- Asistan kontrol düzlemindedir; veri düzlemine girmez.
+- Model anahtarı sunucuda kalır. Araçlar allowlist okumadır; shell, Docker socket, `nft` ve config apply yoktur.
+- Ayrıntı: `plans/PHASE_08_ASSISTANT.md`. Kod `IMPLEMENTED`; tarayıcı smoke açık.

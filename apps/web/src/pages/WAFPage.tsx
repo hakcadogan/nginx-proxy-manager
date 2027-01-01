@@ -1,4 +1,5 @@
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { api } from "../api";
 import HelpTip from "../components/HelpTip";
@@ -103,6 +104,7 @@ const defaultModSec = (): ModSecSettings => ({
 
 export default function WAFPage() {
   const { t } = useTranslation();
+  const [params] = useSearchParams();
   const [tab, setTab] = useState<Tab>("policy");
   const [advancedTab, setAdvancedTab] = useState<"global" | "custom">("global");
   const [policies, setPolicies] = useState<Policy[]>([]);
@@ -210,6 +212,17 @@ export default function WAFPage() {
   useEffect(() => {
     load().catch((err) => setError(String(err.message || err)));
   }, []);
+
+  useEffect(() => {
+    if (params.get("tab") !== "exceptions") return;
+    setTab("exceptions");
+    setExForm({
+      ...emptyExForm(),
+      rule_id: params.get("rule_id") || "",
+      path_prefix: params.get("path_prefix") || "",
+      reason: params.get("reason") || "",
+    });
+  }, [params]);
 
   useEffect(() => {
     if (tab !== "rules") return;

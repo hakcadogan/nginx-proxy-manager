@@ -60,7 +60,7 @@ func main() {
 	_ = os.MkdirAll(cfg.ACMEWebRoot, 0o755)
 	_ = os.MkdirAll(cfg.ACMEAccountDir, 0o700)
 
-	handler := server.New(cfg, store, sessions, log)
+	handler := server.New(cfg, store, sessions, rdb, log)
 
 	srv := &http.Server{
 		Addr:              cfg.HTTPAddr,

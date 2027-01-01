@@ -1,9 +1,9 @@
 # REQUIREMENTS.md — Nginx Security Platform
 
 **Versiyon:** 1.1.0  
-**Durum:** Planlama (P07 firewall planlandı; uygulama onayı bekliyor)  
+**Durum:** P08 asistan uygulaması; tarayıcı smoke açık  
 **Son güncelleme:** 2027-01-01  
-**Toplam gereksinim:** 168
+**Toplam gereksinim:** 214
 
 Bu belge proje kapsamının **tek kaynağıdır**. Her gereksinimin benzersiz ID’si, aşaması, modülü, bağımlılığı, kabul kriteri ve doğrulama testi vardır. Hiçbir gereksinim plansız bırakılmaz.
 
@@ -22,6 +22,7 @@ Bu belge proje kapsamının **tek kaynağıdır**. Her gereksinimin benzersiz ID
 | P05 | `plans/PHASE_05_IDS_IPS.md` | IDS/IPS |
 | P06 | `plans/PHASE_06_PRODUCTION.md` | Production |
 | P07 | `plans/PHASE_07_FIREWALL.md` | Host Firewall |
+| P08 | `plans/PHASE_08_ASSISTANT.md` | Panel asistanı |
 
 ## Modül efsanesi
 
@@ -42,6 +43,7 @@ Bu belge proje kapsamının **tek kaynağıdır**. Her gereksinimin benzersiz ID
 | `ops` | Docker / deploy |
 | `obs` | Metrik / log / yedek |
 | `qa` | Test / OpenAPI / dokümantasyon |
+| `ai` | Panel asistanı (kontrol düzlemi) |
 
 ---
 
@@ -226,6 +228,7 @@ Bu belge proje kapsamının **tek kaynağıdır**. Her gereksinimin benzersiz ID
 | REQ-API-014 | Backup / restore endpoints | P06 | api | REQ-OBS-004 | VERIFIED | Yedek al/yükle | Integration |
 | REQ-API-015 | Access list endpoints | P06 | api | REQ-PROXY-023 | IMPLEMENTED | CRUD + Cloudflare preset | Contract / smoke |
 | REQ-API-016 | Firewall endpoints (status/groups/rules/apply/lifecycle) | P07 | api | REQ-FW-003, REQ-FW-008, REQ-FW-009 | IMPLEMENTED | Admin yazma; CRUD + apply + stop/start/restart/reload | Contract |
+| REQ-API-017 | Asistan durum, ayar ve sohbet uçları | P08 | api | REQ-AI-001, REQ-AI-002 | IMPLEMENTED | Kapalıyken sohbet reddedilir; anahtar yanıtta yok | Contract |
 
 ---
 
@@ -247,6 +250,7 @@ Bu belge proje kapsamının **tek kaynağıdır**. Her gereksinimin benzersiz ID
 | REQ-UI-012 | Oturum timeout / yeniden giriş | P01 | ui | REQ-AUTH-002 | VERIFIED | Expire sonrası login | E2E |
 | REQ-UI-013 | Access list yönetim + host atama UI | P06 | ui | REQ-API-015, REQ-UI-003 | IMPLEMENTED | Liste CRUD, Cloudflare preset, host select | UI smoke |
 | REQ-UI-014 | Host firewall yönetim UI | P07 | ui | REQ-API-016, REQ-UI-001 | IMPLEMENTED | Durum, IP/port grupları, kural CRUD+düzenle+↑↓ sıra, kaynak ve hedef (tümü/CIDR/IP grubu), apply/rollback, stop/start/restart/reload | UI smoke |
+| REQ-UI-015 | Asistan sohbet paneli | P08 | ui | REQ-API-017, REQ-UI-001 | IMPLEMENTED | Kapalıyken Admin dışında gizli; cevapta kullanılan kaynaklar; taslak mevcut formu açar | UI smoke |
 
 **Teknik not (UI, 2026-12-24):** IDS/IPS ban, allow, deny, geçmiş ve zaman çizelgesi listeleri sayfa açılışında yüklenir; anlık poll yoktur. Arama kutusunun yanında yenile ikonu listeyi yeniden çeker (`REQ-IDS-009`, `REQ-UI-008`). WAF Gelişmiş sekmesi Global ModSecurity (ayarlar + IP/UA allowlist) ile Özel ModSecurity kurallarını ayrı alt sekmelerde gösterir (`REQ-UI-007`, `REQ-WAF-017`, `REQ-WAF-018`). Özet ekranı host, pool, üye ve sertifika kartlarını gösterir; kalan gün ve konfigürasyon kartları yoktur (`REQ-UI-010`). Kullanıcı sayısı ve üye sağlığı şeridi kaldırıldı; yerine `GET /api/v1/dashboard/stats` ile son 24 saatin istek, durum kodu ve WAF/CrowdSec olay grafikleri gelir. Konfigürasyon sürüm listesi son 30 kaydı tutar (`REQ-CFG-004`). Yük dengeleme, access list, rate limit ve SSL satırlarında düzenle/sil işlemleri ikon düğmedir. Yerel yeni panel giriş ekranı açıldı; grafiklerin oturumlu tarayıcı smoke’u yerel `admin@example.com` parolası bilinmediği için yapılmadı. `https://localhost:28080` üzerindeki açık panel sunucu sürümünü gösterir ve şerit hâlâ oradadır. Durum `IMPLEMENTED` kaldı.
 
@@ -266,6 +270,7 @@ Bu belge proje kapsamının **tek kaynağıdır**. Her gereksinimin benzersiz ID
 | REQ-DATA-006 | Soft-delete / retention politikası | P06 | data | REQ-DATA-001 | VERIFIED | Retention job | Unit |
 | REQ-DATA-007 | DB yedekleme uyumu | P06 | data | REQ-OBS-004 | VERIFIED | pg_dump restore | Backup E2E |
 | REQ-DATA-008 | Firewall şeması (ip/port grupları, kurallar, snapshot) | P07 | data | REQ-DATA-001 | IMPLEMENTED | Migration + last-good snapshot; yönetim CIDR ayarı `platform_settings` | migrate + settings API |
+| REQ-DATA-009 | Asistan ayarları | P08 | data | REQ-DATA-001 | IMPLEMENTED | enabled/url/model/bağlam `platform_settings`; anahtar DB’de düz metin değil | migrate + settings API |
 
 ---
 
@@ -283,6 +288,7 @@ Bu belge proje kapsamının **tek kaynağıdır**. Her gereksinimin benzersiz ID
 | REQ-AUTH-008 | API token (scoped) operasyonel otomasyon | P06 | auth | REQ-AUTH-003 | VERIFIED | Scope sınırlı token | Token test |
 | REQ-AUTH-009 | CSRF koruması (cookie oturumda) | P01 | auth | REQ-AUTH-002 | VERIFIED | CSRF olmadan mutasyon reddedilir | Security test |
 | REQ-AUTH-010 | Firewall izinleri (yazma yalnız Admin) | P07 | auth | REQ-AUTH-003, REQ-AUTH-004 | IMPLEMENTED | Operator/Viewer yazamaz; okuma Admin | Authz test |
+| REQ-AUTH-011 | Asistan izinleri | P08 | auth | REQ-AUTH-003, REQ-AUTH-004 | IMPLEMENTED | Sohbet mevcut okuma izniyle sınırlı; ayar yazma yalnız Admin; firewall bağlamı yalnız Admin | Authz test |
 
 ---
 
@@ -319,6 +325,7 @@ Bu belge proje kapsamının **tek kaynağıdır**. Her gereksinimin benzersiz ID
 | REQ-OPS-008 | Güncelleme prosedürü (rolling) | P06 | ops | REQ-OPS-001 | VERIFIED | Dokümante + test edilmiş | Upgrade runbook E2E |
 | REQ-OPS-009 | Non-root container’lar (mümkün olduğunca) | P06 | ops | REQ-OPS-001 | VERIFIED | Rootless tercih | Image scan |
 | REQ-OPS-010 | Firewall host agent kurulum / systemd runbook | P07 | ops | REQ-FW-008, REQ-OPS-005 | IMPLEMENTED | `install.sh` + unit + token; Compose `FIREWALL_AGENT_*`; Docker socket yok | Doc + `bash -n` + `install_test.sh` (`set -u` ilk kurulum) |
+| REQ-OPS-011 | Asistan model anahtarı | P08 | ops | REQ-AI-001 | IMPLEMENTED | Anahtar env/secret; compose ve API logunda yok; model API imajına gömülmez | Secret scan + settings smoke |
 
 ---
 
@@ -371,6 +378,22 @@ Bu belge proje kapsamının **tek kaynağıdır**. Her gereksinimin benzersiz ID
 | REQ-QA-009 | Gereksinim izlenebilirlik matrisi güncel | P01 | qa | — | VERIFIED | Her REQ bir PHASE’te | Traceability check |
 | REQ-QA-010 | Uçtan uca production checklist | P06 | qa | tüm P01–P05 kritik | IMPLEMENTED | Checklist tamam | Sign-off |
 | REQ-QA-011 | Firewall apply / rollback E2E + lockout negative | P07 | qa | REQ-FW-006, REQ-FW-007 | PLANNED | Apply+rollback kanıtı; SSH kilidi senaryosu | E2E / lab |
+| REQ-QA-012 | Asistan secret ve RBAC negatif testleri | P08 | qa | REQ-AI-004, REQ-AUTH-011 | IMPLEMENTED | Anahtar, private key ve maskesiz JWT prompt/audit’te yok; Viewer firewall aracı çağıramaz; asistan apply edemez | Unit + API |
+
+---
+
+## 16. Panel asistanı
+
+| ID | Açıklama | Aşama | Modül | Bağımlılık | Durum | Kabul kriteri | Doğrulama testi |
+|----|----------|-------|-------|------------|-------|---------------|-----------------|
+| REQ-AI-001 | Asistan varsayılan kapalı; Admin ayarları | P08 | ai | REQ-AUTH-011, REQ-DATA-009, REQ-OPS-011 | IMPLEMENTED | Kapalıyken uç ve panel kapalı; Admin URL, model ve bağlam seviyesini kaydeder; anahtar geri okunmaz | Settings API |
+| REQ-AI-002 | Sunucu tarafı sohbet, kota ve zaman aşımı | P08 | ai | REQ-AI-001, REQ-API-017 | IMPLEMENTED | Çağrı API’den gider; kullanıcı kotası aşılınca 429; zaman aşımı hata döner | API test |
+| REQ-AI-003 | Allowlist okuma araçları | P08 | ai | REQ-AI-002, REQ-AUTH-011 | IMPLEMENTED | Araçlar dashboard stats, host özeti, maskeli olay ve config durumu ile sınırlı; serbest SQL/shell yok | Unit |
+| REQ-AI-004 | Prompt ve audit öncesi maskeleme | P08 | ai | REQ-WAF-010, REQ-OBS-002 | IMPLEMENTED | Private key, token, parola, ham access log ve maskesiz JWT bağlama girmez | Leak unit |
+| REQ-AI-005 | Yazma yok; yalnız taslak önerisi | P08 | ai | REQ-AI-003, REQ-CFG-003 | IMPLEMENTED | Asistan apply/ban/exception kaydı yapmaz; öneri mevcut formu açar | Negatif API test |
+| REQ-AI-006 | Asistan audit kaydı | P08 | ai | REQ-DATA-003, REQ-AI-002 | IMPLEMENTED | Actor, zaman, araç adları ve öneri bayrağı; secret yok | Audit test |
+
+**Teknik not (asistan, 2027-01-01):** Asistan kontrol düzlemindedir. Model anahtarı tarayıcıya verilmez; Admin anahtarı yazar, GET geri okumaz. İlk kapsam salt okunur açıklamadır. Birim testleri geçti. Oturumlu tarayıcı smoke yerel parola bilinmediği için yapılmadı; durum `IMPLEMENTED` kaldı. Sunucu paneli bu sürümü henüz çalıştırmıyor.
 
 ---
 
@@ -385,7 +408,8 @@ Bu belge proje kapsamının **tek kaynağıdır**. Her gereksinimin benzersiz ID
 | P05 IDS | 14 | `plans/PHASE_05_IDS_IPS.md` |
 | P06 Production | 28 | `plans/PHASE_06_PRODUCTION.md` |
 | P07 Firewall | 14 | `plans/PHASE_07_FIREWALL.md` |
-| **Toplam** | **161+** | örtüşmesiz birincil sahiplik (katalog 167; legacy sayım sapması P06 drift) |
+| P08 Asistan | 12 | `plans/PHASE_08_ASSISTANT.md` |
+| **Toplam** | **214** | birincil REQ satırı |
 
 Detaylı ID listeleri her `PHASE_*.md` içinde tek tek yazılır. `REQ-QA-009` her aşamada doğrulanır.
 
@@ -397,6 +421,9 @@ Detaylı ID listeleri her `PHASE_*.md` içinde tek tek yazılır. `REQ-QA-009` h
 - Tam CDN / Anycast
 - Windows / macOS host firewall yönetimi
 - API container içinden doğrudan `nft`/`iptables` / Docker socket ile host FW
+- Asistanın kendi kararıyla ban, exception, config apply veya firewall apply yapması
+- Model anahtarının tarayıcıya verilmesi
+- Ham access log veya private key’in model bağlamına konması
 
 ## Değişiklik süreci
 

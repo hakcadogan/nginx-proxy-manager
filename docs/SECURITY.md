@@ -118,3 +118,12 @@
 | P04 | WAF bypass smoke, exception audit |
 | P05 | Bouncer fail-open/fail-closed kararı belgelenir ve test edilir |
 | P06 | MFA/token, backup encryption, image scan, E2E security checklist |
+| P08 | Asistan kapalı varsayılan; anahtar ve secret prompt/audit sızıntı testi; mutasyon aracı yok; Viewer firewall bağlamı alamaz |
+
+## 12. Panel asistanı (P08)
+
+- Asistan varsayılan kapalıdır.
+- Model anahtarı tarayıcıya, API yanıtına, loga ve audit’e yazılmaz.
+- Modele giden bağlam allowlist ve maskelidir. Private key, token, parola, ham access log ve maskesiz JWT gönderilmez.
+- Asistan shell, Docker socket, `nginx -t`, `nft` veya config/firewall apply çağırmaz.
+- Yazma önerisi kullanıcı mevcut formda onaylamadan kayda geçmez.

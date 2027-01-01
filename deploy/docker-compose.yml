@@ -99,6 +99,8 @@ services:
       # Host firewall-agent (REQ-FW-008); empty = panel shows not configured
       FIREWALL_AGENT_URL: ${FIREWALL_AGENT_URL:-}
       FIREWALL_AGENT_TOKEN: ${FIREWALL_AGENT_TOKEN:-}
+      ASSISTANT_API_KEY: ${ASSISTANT_API_KEY:-}
+      ASSISTANT_KEY_FILE: /var/lib/nsp/assistant.key
       # Panel publish port — FW default rule nsp-panel (REQ-FW-005 seed)
       WEB_PORT: ${WEB_PORT:-18080}
     extra_hosts:

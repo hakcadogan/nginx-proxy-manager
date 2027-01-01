@@ -14,9 +14,10 @@ import (
 	"github.com/nginx-proxy-waf/api/internal/handlers"
 	"github.com/nginx-proxy-waf/api/internal/metrics"
 	"github.com/nginx-proxy-waf/api/internal/middleware"
+	"github.com/redis/go-redis/v9"
 )
 
-func New(cfg config.Config, store *db.Store, sessions *auth.SessionStore, log *slog.Logger) http.Handler {
+func New(cfg config.Config, store *db.Store, sessions *auth.SessionStore, rdb *redis.Client, log *slog.Logger) http.Handler {
 	mux := http.NewServeMux()
 
 	authH := &handlers.AuthHandler{Store: store, Sessions: sessions, Cfg: cfg}
@@ -57,6 +58,7 @@ func New(cfg config.Config, store *db.Store, sessions *auth.SessionStore, log *s
 		fwClient = fwagent.New(cfg.FirewallAgentURL, cfg.FirewallAgentToken)
 	}
 	fwH := &handlers.FirewallHandler{Store: store, Agent: fwClient}
+	asH := &handlers.AssistantHandler{Store: store, Cfg: cfg, RDB: rdb}
 
 	authMW := &middleware.Auth{Sessions: sessions, Store: store, Cfg: cfg}
 	loginLimit := middleware.NewAPIRateLimit(30, time.Minute)
@@ -164,6 +166,10 @@ func New(cfg config.Config, store *db.Store, sessions *auth.SessionStore, log *s
 	mux.Handle("POST /api/v1/ops/retention", protect(auth.PermConfigWrite, bakH.Retention))
 	mux.Handle("GET /api/v1/dashboard", protect(auth.PermHostsRead, dashH.Summary))
 	mux.Handle("GET /api/v1/dashboard/stats", protect(auth.PermHostsRead, dashH.Stats))
+	mux.Handle("GET /api/v1/assistant/status", protect(auth.PermAssistantUse, asH.Status))
+	mux.Handle("POST /api/v1/assistant/chat", protect(auth.PermAssistantUse, asH.Chat))
+	mux.Handle("GET /api/v1/settings/assistant", protect(auth.PermAssistantWrite, asH.GetSettings))
+	mux.Handle("PUT /api/v1/settings/assistant", protect(auth.PermAssistantWrite, asH.PutSettings))
 
 	mux.Handle("GET /api/v1/certificates", protect(auth.PermHostsRead, certH.List))
 	mux.Handle("GET /api/v1/certificates/{id}", protect(auth.PermHostsRead, certH.Get))

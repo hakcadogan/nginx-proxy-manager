@@ -1,10 +1,11 @@
 # MASTER_PLAN.md — Nginx Security Platform
 
-**Aktif Aşama:** `PHASE_07_FIREWALL` (**IN_PROGRESS** — kullanıcı onayı 2026-12-11)  
+**Aktif Aşama:** `PHASE_08_ASSISTANT` (**IN_PROGRESS** — kullanıcı kod onayı 2027-01-01)  
+**Önceki açık iş:** `PHASE_07_FIREWALL` host apply / E2E doğrulaması  
 **Önceki:** `PHASE_06_PRODUCTION` (**GATE_PASSED** — QA-010 sign-off bekliyor)  
 **Versiyon:** 1.9.1  
 **Tarih:** 2026-12-11  
-**Kapsam kaynağı:** `docs/REQUIREMENTS.md` (167 REQ)
+**Kapsam kaynağı:** `docs/REQUIREMENTS.md` (214 REQ)
 
 ## 1. Ürün hedefi
 
@@ -13,10 +14,10 @@ Self-hosted **Nginx Reverse Proxy + Load Balancer + Web Security Platform**: dom
 ## 2. Aşama haritası
 
 ```
-P01 MVP ──► P02 SSL ──► P03 LB ──► P04 WAF ──► P05 IDS/IPS ──► P06 Production ──► P07 Firewall
-   │            │          │          │            │               │                  │
-   └─ temel     └─ ACME    └─ pools   └─ ModSec    └─ CrowdSec     └─ sertleştirme    └─ host FW
-      proxy+cfg    certs      health     CRS          bouncer         backup/E2E         agent
+P01 MVP ──► P02 SSL ──► P03 LB ──► P04 WAF ──► P05 IDS/IPS ──► P06 Production ──► P07 Firewall ──► P08 Asistan
+   │            │          │          │            │               │                  │                │
+   └─ temel     └─ ACME    └─ pools   └─ ModSec    └─ CrowdSec     └─ sertleştirme    └─ host FW         └─ panel
+      proxy+cfg    certs      health     CRS          bouncer         backup/E2E         agent              asistan
 ```
 
 | Aşama | Dosya | Çıkış kapısı (özet) |
@@ -28,6 +29,7 @@ P01 MVP ──► P02 SSL ──► P03 LB ──► P04 WAF ──► P05 IDS/I
 | P05 | `PHASE_05_IDS_IPS.md` | CrowdSec+bouncer, auto/manual ban, allow/deny |
 | P06 | `PHASE_06_PRODUCTION.md` | RBAC sert, metrics, backup/restore, upgrade, E2E sign-off |
 | P07 | `PHASE_07_FIREWALL.md` | Linux host FW tam yönetim; host binary agent; Admin yazma |
+| P08 | `PHASE_08_ASSISTANT.md` | Salt okunur panel asistanı; anahtar sunucuda; yazma yok |
 
 ## 3. Bağımlılık kuralları
 
@@ -37,6 +39,7 @@ P01 MVP ──► P02 SSL ──► P03 LB ──► P04 WAF ──► P05 IDS/I
 - P05 log acquisition için P01 access log yollarına ihtiyaç duyar.
 - P06 tüm kritik P01–P05 `VERIFIED` olmadan production checklist imzalanmaz.
 - P07, P01 auth/RBAC + çalışan API ve host erişimi gerektirir; Docker socket yasak; host’ta `firewall-agent` kurulumu şart.
+- P08, P01 oturum/RBAC + maskeli log/olay API’leri + dashboard stats gerektirir. P08 kodu, P07 aktifken ve ayrı onay olmadan başlamaz.
 
 ## 4. Teknik riskler (gizlenmez)
 
@@ -71,6 +74,8 @@ P01 MVP ──► P02 SSL ──► P03 LB ──► P04 WAF ──► P05 IDS/I
 | RISK-27 | Panel HTTPS + `COOKIE_SECURE` / `PUBLIC_ORIGIN` uyumsuzluğu | Login çerezi düşer veya CSRF origin reddeder | Compose varsayılanı HTTPS; `.env` origin’i tarayıcı URL’si ile eşleştir; self-signed için tarayıcı uyarısı | P01/P06 |
 | RISK-28 | CRS 4.32 / CrowdSec 1.8 / Redis 8 yükseltmesi | Kural davranışı, IDS volume veya oturum deposu kırılabilir | Pin + katalog yenileme; compose recreate sonrası health; Postgres major 16’da bırakıldı | P04/P05/P06 |
 | RISK-29 | Firewall agent IPv6 kaynağı `ip saddr` yazar | nft apply 500 + rollback; IPv6 kuralı yüklenmez | IPv6 için `ip6 saddr`/`daddr`; host agent yeniden kurulmadan eski binary kalır | P07 |
+| RISK-30 | Asistan prompt’una secret, ham log veya model anahtarı düşer | Kimlik ve operasyon verisi sızar | Allowlist araçlar; maskeleme; anahtar yalnız sunucu secret; leak testi | P08 |
+| RISK-31 | Asistan yazma uydurup apply eder | İstenmeyen ban, exception veya firewall değişimi | Mutasyon aracı yok; taslak mevcut formda kalır; apply mevcut kapıda | P08 |
 
 ## 5. Tanım: “bitti” (Definition of Done)
 
@@ -148,4 +153,6 @@ Kodlamaya geçiş: **kullanıcı onayı sonrası** ve yalnızca aktif aşama.
 | 2026-12-27 | REQ-RATE-011: host statik profili ve yol listesi; CSS/JS/resim dinamik kovadan ayrılır. Tarayıcı smoke giriş engeli nedeniyle açık |
 | 2026-12-31 | REQ-FW-005/006: nft apply IPv6 kaynağı `ip6 saddr` yazar; IPv6 kurallar `ip6tables` DOCKER-USER’a gider. Host agent kurulumu bekliyor |
 | 2027-01-01 | REQ-UI-010: özet ekranındaki kullanıcı/üye sağlığı şeridi kaldırıldı; son 24 saat istek, durum kodu ve güvenlik olayı grafikleri eklendi. Açık panel sunucu sürümünde kaldı; tarayıcı smoke giriş engeli nedeniyle açık |
+| 2027-01-01 | P08 asistan planı yazıldı: `REQ-AI-*` PLANNED. Aktif aşama P07 kaldı; kod yazılmadı |
+| 2027-01-01 | P08 asistan kodu: salt okunur sohbet, maskeli bağlam, Admin ayarı. Durum IMPLEMENTED; tarayıcı smoke açık. Sunucuya yüklenmedi |
 | 2026-10-23 | REQ-LB-008: elle disable (`admin_disabled`) health probe ile geri açılmaz |

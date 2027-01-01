@@ -2,7 +2,7 @@
 
 **Durum:** `IN_PROGRESS` (kullanıcı onayı 2026-12-11)  
 **Önkoşul:** P06 kapısı / production stack ayakta; control API + RBAC  
-**Sonraki:** —  
+**Sonraki:** `PHASE_08_ASSISTANT` (planlandı; uygulama onayı bekliyor)  
 
 ## 1. Tasarım kararları (kilitli)
 
