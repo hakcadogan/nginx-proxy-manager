@@ -258,6 +258,23 @@ type RateLimitProfile struct {
 	CreatedAt         time.Time `json:"created_at"`
 }
 
+// RateLimitRule is a match-based counter rule (REQ-RATE-013).
+type RateLimitRule struct {
+	ID                uuid.UUID  `json:"id"`
+	Name              string     `json:"name"`
+	Enabled           bool       `json:"enabled"`
+	HostID            *uuid.UUID `json:"host_id,omitempty"`
+	PathPrefix        string     `json:"path_prefix"`
+	Methods           []string   `json:"methods"`
+	Characteristic    string     `json:"characteristic"` // ip | header
+	HeaderName        string     `json:"header_name,omitempty"`
+	RequestsPerPeriod int        `json:"requests_per_period"`
+	PeriodSeconds     int        `json:"period_seconds"`
+	DurationSeconds   int        `json:"duration_seconds"`
+	CreatedAt         time.Time  `json:"created_at"`
+	UpdatedAt         time.Time  `json:"updated_at"`
+}
+
 type ConfigVersion struct {
 	ID        uuid.UUID  `json:"id"`
 	Version   int        `json:"version"`

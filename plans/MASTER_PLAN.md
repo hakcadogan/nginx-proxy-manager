@@ -5,7 +5,7 @@
 **Önceki:** `PHASE_06_PRODUCTION` (**GATE_PASSED** — QA-010 sign-off bekliyor)  
 **Versiyon:** 1.9.1  
 **Tarih:** 2026-12-11  
-**Kapsam kaynağı:** `docs/REQUIREMENTS.md` (215 REQ)
+**Kapsam kaynağı:** `docs/REQUIREMENTS.md` (216 REQ)
 
 ## 1. Ürün hedefi
 
@@ -77,6 +77,7 @@ P01 MVP ──► P02 SSL ──► P03 LB ──► P04 WAF ──► P05 IDS/I
 | RISK-30 | Asistan prompt’una secret, ham log veya model anahtarı düşer | Kimlik ve operasyon verisi sızar | Allowlist araçlar; maskeleme; anahtar yalnız sunucu secret; leak testi | P08 |
 | RISK-31 | Asistan yazma uydurup apply eder | İstenmeyen ban, exception veya firewall değişimi | Mutasyon aracı yok; taslak mevcut formda kalır; apply mevcut kapıda | P08 |
 | RISK-32 | Panel bad-bot listesi boş kaydedilir | Bilinen tarayıcı/araç UA’ları 1000100 ile kesilmez | Boş liste kuralı bilinçli kapatır; varsayılanlar panelde geri yüklenebilir; değişiklik auditlenir | P04 |
+| RISK-33 | Rate kuralındaki süre Cloudflare mitigation kilidi sanılır | Operatör süre bitene kadar bloğun süreceğini bekler | Süre yalnız `Retry-After`; nginx hız düşünce isteği yeniden geçirir; UI ve gereksinim notunda yazılı | P01 |
 
 ## 5. Tanım: “bitti” (Definition of Done)
 
@@ -157,4 +158,5 @@ Kodlamaya geçiş: **kullanıcı onayı sonrası** ve yalnızca aktif aşama.
 | 2027-01-01 | P08 asistan planı yazıldı: `REQ-AI-*` PLANNED. Aktif aşama P07 kaldı; kod yazılmadı |
 | 2027-01-01 | P08 asistan kodu: salt okunur sohbet, maskeli bağlam, Admin ayarı. Durum IMPLEMENTED; tarayıcı smoke açık. Sunucuya yüklenmedi |
 | 2027-01-01 | REQ-RATE-012: bad-bot UA listesi panelden yönetilir; kural 1000100 volume dosyasını okur. Durum IMPLEMENTED; tarayıcı smoke açık. Sunucuya yüklenmedi |
+| 2027-01-01 | REQ-RATE-013: kural tabanlı rate limit; host/yol/metot, IP veya header sayacı, periyot ve 429. Durum IMPLEMENTED; tarayıcı smoke açık. Sunucuya yüklenmedi |
 | 2026-10-23 | REQ-LB-008: elle disable (`admin_disabled`) health probe ile geri açılmaz |

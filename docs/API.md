@@ -138,6 +138,7 @@ Host gövdesi (REQ-PROXY-013): `hsts_max_age` (0\|1–12 ay saniye değerleri), 
 | Method | Path | Aşama | REQ |
 |--------|------|-------|-----|
 | GET/POST/PATCH | `/rate-limits` | P01 | REQ-RATE-001/003 |
+| GET/POST/PATCH/DELETE | `/rate-rules` | P01 | REQ-RATE-013 | `{ name, enabled, host_id, path_prefix, methods, characteristic, header_name, requests_per_period, period_seconds, duration_seconds }` |
 
 ## Users / RBAC (P06 sertleştirme; okuma P01)
 

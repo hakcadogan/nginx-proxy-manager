@@ -115,6 +115,10 @@ func New(cfg config.Config, store *db.Store, sessions *auth.SessionStore, rdb *r
 	mux.Handle("POST /api/v1/rate-limits", protect(auth.PermRateWrite, miscH.CreateRateLimit))
 	mux.Handle("PATCH /api/v1/rate-limits/{id}", protect(auth.PermRateWrite, miscH.UpdateRateLimit))
 	mux.Handle("DELETE /api/v1/rate-limits/{id}", protect(auth.PermRateWrite, miscH.DeleteRateLimit))
+	mux.Handle("GET /api/v1/rate-rules", protect(auth.PermRateRead, miscH.ListRateRules))
+	mux.Handle("POST /api/v1/rate-rules", protect(auth.PermRateWrite, miscH.CreateRateRule))
+	mux.Handle("PATCH /api/v1/rate-rules/{id}", protect(auth.PermRateWrite, miscH.UpdateRateRule))
+	mux.Handle("DELETE /api/v1/rate-rules/{id}", protect(auth.PermRateWrite, miscH.DeleteRateRule))
 
 	mux.Handle("GET /api/v1/access-lists", protect(auth.PermHostsRead, aclH.List))
 	mux.Handle("POST /api/v1/access-lists", protect(auth.PermHostsWrite, aclH.Create))

@@ -49,6 +49,10 @@ func (h *ConfigHandler) renderDesired(ctx context.Context) (string, string, erro
 	if err != nil {
 		return "", "", err
 	}
+	rateRules, err := h.Store.ListRateRules(ctx)
+	if err != nil {
+		return "", "", err
+	}
 	pm := map[string]models.RateLimitProfile{}
 	for _, p := range profiles {
 		pm[p.ID.String()] = p
@@ -119,7 +123,7 @@ func (h *ConfigHandler) renderDesired(ctx context.Context) (string, string, erro
 		idsEnforcement = "active"
 	}
 	bundle, err := nginxcfg.RenderAll(nginxcfg.RenderInput{
-		Hosts: hosts, Profiles: pm, Certs: certMap, Upstreams: um, WAF: wafIn,
+		Hosts: hosts, Profiles: pm, RateRules: rateRules, Certs: certMap, Upstreams: um, WAF: wafIn,
 		IPPolicies: ips, ACMEWebRoot: h.Cfg.ACMEWebRoot,
 		TrustedProxies: trusted, RealIPHeader: realIPHdr,
 		IDSEnforcement: idsEnforcement,
@@ -375,10 +379,10 @@ func (h *ConfigHandler) Status(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	WriteJSON(w, http.StatusOK, map[string]any{
-		"applied": true,
-		"version": latest.Version,
-		"checksum": latest.Checksum,
-		"status": latest.Status,
+		"applied":    true,
+		"version":    latest.Version,
+		"checksum":   latest.Checksum,
+		"status":     latest.Status,
 		"created_at": latest.CreatedAt,
 	})
 }

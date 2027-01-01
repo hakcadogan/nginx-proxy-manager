@@ -3,7 +3,7 @@
 **Versiyon:** 1.1.0  
 **Durum:** P08 asistan uygulaması; tarayıcı smoke açık  
 **Son güncelleme:** 2027-01-01  
-**Toplam gereksinim:** 215
+**Toplam gereksinim:** 216
 
 Bu belge proje kapsamının **tek kaynağıdır**. Her gereksinimin benzersiz ID’si, aşaması, modülü, bağımlılığı, kabul kriteri ve doğrulama testi vardır. Hiçbir gereksinim plansız bırakılmaz.
 
@@ -202,12 +202,15 @@ Bu belge proje kapsamının **tek kaynağıdır**. Her gereksinimin benzersiz ID
 | REQ-RATE-010 | User-Agent allowlist (iyi bot / izleme) | P04 | rate | REQ-RATE-004 | VERIFIED | Allowlist UA, bad-bot kuralını (1000100) atlar; serbest regex yok | Unit + apply smoke |
 | REQ-RATE-011 | Statik ve dinamik istekler için ayrı rate limit | P07 | rate | REQ-RATE-003, REQ-RATE-008 | IMPLEMENTED | Host’ta statik profil + yol listesi; istek hem yol altında hem izinli uzantıda ise statik kova, değilse dinamik kova | Config unit |
 | REQ-RATE-012 | Panelden yönetilen bad-bot UA listesi | P04 | rate | REQ-RATE-004 | IMPLEMENTED | Liste `platform_settings` + `/var/lib/nsp/modsec/bad-bots.txt`; kural 1000100 bu dosyayı okur; Docker rebuild gerekmez | Unit |
+| REQ-RATE-013 | Kural tabanlı rate limit (eşleşme, periyot, sayaç anahtarı) | P01 | rate | REQ-RATE-001, REQ-RATE-008 | IMPLEMENTED | Host/yol/metot eşleşmesi; IP veya header sayacı; istek/periyot; aşımda 429 + Retry-After | Unit |
 
 **Teknik not (UA allowlist):** Desenler `@pmFromFile` substring eşleşmesi (ModSec). CrowdSec IP ban’ını kaldırmaz — tarayıcı botları için gerekirse IDS allowlist (IP) ayrı kullanılır.
 
 **Teknik not (bad-bot listesi, REQ-RATE-012):** Varsayılan liste önceki imaj dosyasındaki ifadelerdir. Kayıt `GET/PUT /api/v1/waf/bad-bots` ile yapılır; aynı substring doğrulaması UA allowlist ile paylaşılır. Boş liste kural 1000100’ü overlay’den çıkarır. Apply dosyayı volume’a yazar ve `nginx -t` sonrası reload eder.
 
 **Teknik not (statik rate, REQ-RATE-011):** Host dinamik profili HTML/PHP/API isteklerini sayar. Statik profil yalnızca host’ta yazılan yol öneklerinin altında ve `css|js|mjs|map|jpg|jpeg|png|gif|webp|avif|svg|ico|woff|woff2|ttf|otf` uzantılı istekleri sayar. `/` tek başına statik yol olamaz; `/login.php/.css` dinamik kovada kalır. Login/register sıkı limiti mevcut location profiliyle verilir. Trusted proxy yoksa iki limit de yazılmaz.
+
+**Teknik not (kural rate, REQ-RATE-013):** Kurallar `GET/POST/PATCH/DELETE /api/v1/rate-rules` ile yönetilir. Eşleşmeyen istek boş anahtar alır ve sayılmaz. Periyot `10|30|60|120|300|600` saniyedir; nginx oranı dakikalık `r/m` olarak yazılır. Burst, periyottaki istek sayısıdır. `duration_seconds` 429 `Retry-After` değeridir; Cloudflare’deki süre boyunca kilit tutulmaz. Authorization ve Cookie sayaç anahtarı olamaz. Challenge, JA3 ve yanıt kodu sayımı bu gereksinimde yoktur. Trusted proxy yoksa kural yazılmaz. Mevcut profil limitleri durur.
 
 ---
 
@@ -404,7 +407,7 @@ Bu belge proje kapsamının **tek kaynağıdır**. Her gereksinimin benzersiz ID
 
 | Aşama | REQ sayısı | Dosya |
 |-------|------------|-------|
-| P01 MVP | 61 | `plans/PHASE_01_MVP.md` |
+| P01 MVP | 62 | `plans/PHASE_01_MVP.md` |
 | P02 SSL | 15 | `plans/PHASE_02_SSL.md` |
 | P03 LB | 14 | `plans/PHASE_03_LOAD_BALANCER.md` |
 | P04 WAF | 16 | `plans/PHASE_04_WAF.md` |
@@ -412,7 +415,7 @@ Bu belge proje kapsamının **tek kaynağıdır**. Her gereksinimin benzersiz ID
 | P06 Production | 28 | `plans/PHASE_06_PRODUCTION.md` |
 | P07 Firewall | 14 | `plans/PHASE_07_FIREWALL.md` |
 | P08 Asistan | 12 | `plans/PHASE_08_ASSISTANT.md` |
-| **Toplam** | **215** | birincil REQ satırı |
+| **Toplam** | **216** | birincil REQ satırı |
 
 Detaylı ID listeleri her `PHASE_*.md` içinde tek tek yazılır. `REQ-QA-009` her aşamada doğrulanır.
 

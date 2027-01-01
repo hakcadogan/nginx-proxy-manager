@@ -40,6 +40,7 @@ type RenderInput struct {
 	IDSEnforcement string
 	// AccessLists keyed by UUID string (REQ-PROXY-023..025).
 	AccessLists map[string]models.AccessList
+	RateRules   []models.RateLimitRule
 }
 
 var (
@@ -95,6 +96,9 @@ http {
 {{range .LimitZones}}
     limit_req_zone $binary_remote_addr zone={{.Name}}:10m rate={{.Rate}}r/s;
     limit_conn_zone $binary_remote_addr zone={{.ConnName}}:10m;
+{{end}}
+{{.RuleMaps}}{{range .RuleZones}}
+    limit_req_zone {{.Key}} zone={{.Name}}:10m rate={{.Rate}}r/m;
 {{end}}
 {{range .Upstreams}}
 {{.}}
@@ -188,7 +192,7 @@ const serverTemplate = `
 {{end}}
         limit_conn {{.LimitConnZone}} {{.ConnLimit}};
 {{end}}
-{{template "proxy_locations" .}}
+{{.RuleLimits}}{{template "proxy_locations" .}}
 {{end}}
 {{.ErrorPages}}{{.CustomServerProxy}}    }
 {{end}}
@@ -228,7 +232,7 @@ const serverTemplate = `
 {{end}}
         limit_conn {{.LimitConnZone}} {{.ConnLimit}};
 {{end}}
-{{template "proxy_locations" .}}
+{{.RuleLimits}}{{template "proxy_locations" .}}
 {{.ErrorPages}}{{.CustomServerProxy}}    }
 {{end}}
 `
@@ -282,7 +286,7 @@ const proxyLocationsTemplate = `
             limit_req zone={{.LimitReqZone}};
 {{end}}
             limit_conn {{.LimitConnZone}} {{.ConnLimit}};
-{{end}}
+{{$.RuleLimitsLoc}}{{end}}
             proxy_pass {{$.ProxyPass}};
             proxy_http_version 1.1;
             proxy_intercept_errors on;
@@ -316,7 +320,7 @@ const proxyLocationsTemplate = `
             limit_req zone={{.LimitReqZone}};
 {{end}}
             limit_conn {{.LimitConnZone}} {{.ConnLimit}};
-{{end}}
+{{$.RuleLimitsLoc}}{{end}}
             proxy_pass {{.ProxyPass}};
             proxy_intercept_errors on;
             proxy_set_header Host $host;
@@ -385,6 +389,8 @@ type serverView struct {
 	LimitConnZone     string
 	Burst             int
 	ConnLimit         int
+	RuleLimits        string
+	RuleLimitsLoc     string
 	HeaderAdds        []headerAdd
 	HeaderRemoves     []string
 	ExtraLocations    []extraLoc
@@ -747,6 +753,17 @@ func RenderAll(in RenderInput) (RenderBundle, error) {
 	if err != nil {
 		return out, err
 	}
+	ipRateOKGlobal := strings.TrimSpace(in.TrustedProxies) != ""
+	var renderedRules renderedRateRules
+	if ipRateOKGlobal && len(in.RateRules) > 0 {
+		if len(in.RateRules) > maxRateRules {
+			return out, fmt.Errorf("rate rule max %d", maxRateRules)
+		}
+		renderedRules, err = renderRateRuleMaps(in.RateRules)
+		if err != nil {
+			return out, err
+		}
+	}
 
 	tmpl := template.New("server")
 	tmpl, err = tmpl.Parse(serverTemplate)
@@ -958,6 +975,15 @@ func RenderAll(in RenderInput) (RenderBundle, error) {
 				}
 			}
 		}
+		if ipRateOK {
+			ruleLines, ruleRetry := rateRuleLimitLines(in.RateRules, h.ID, "        ")
+			sv.RuleLimits = ruleLines
+			locLines, _ := rateRuleLimitLines(in.RateRules, h.ID, "            ")
+			sv.RuleLimitsLoc = locLines
+			if ruleRetry > retryAfter {
+				retryAfter = ruleRetry
+			}
+		}
 		sv.ErrorPages = ErrorPagesSnippetOpts("        ", retryAfter)
 		if h.AccessListID != nil {
 			if al, ok := in.AccessLists[h.AccessListID.String()]; ok && al.Enabled {
@@ -993,6 +1019,8 @@ func RenderAll(in RenderInput) (RenderBundle, error) {
 	}
 	data := struct {
 		LimitZones        []limitZone
+		RuleMaps          string
+		RuleZones         []ruleZone
 		Upstreams         []string
 		ACMEWebRoot       string
 		RealIP            string
@@ -1012,7 +1040,7 @@ func RenderAll(in RenderInput) (RenderBundle, error) {
 		CustomServerDead  string
 		ErrorPages        string
 	}{
-		zones, upstreamBlocks, escapeNginxString(in.ACMEWebRoot), realIP, ipAccess, aclGeo,
+		zones, renderedRules.Maps, renderedRules.Zones, upstreamBlocks, escapeNginxString(in.ACMEWebRoot), realIP, ipAccess, aclGeo,
 		RenderLogFormatsBlock(),
 		escapeNginxString(LogDir + "/error.log"),
 		escapeNginxString(LogDir + "/fallback_access.log"),

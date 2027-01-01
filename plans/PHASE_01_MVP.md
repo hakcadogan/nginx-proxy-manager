@@ -20,8 +20,8 @@
 ### Proxy (11)
 `REQ-PROXY-001`, `REQ-PROXY-002`, `REQ-PROXY-003`, `REQ-PROXY-004`, `REQ-PROXY-005`, `REQ-PROXY-006`, `REQ-PROXY-007`, `REQ-PROXY-008`, `REQ-PROXY-009`, `REQ-PROXY-010`, `REQ-PROXY-011`
 
-### Rate (3)
-`REQ-RATE-001`, `REQ-RATE-002`, `REQ-RATE-003`
+### Rate (4)
+`REQ-RATE-001`, `REQ-RATE-002`, `REQ-RATE-003`, `REQ-RATE-013`
 
 ### API (7)
 `REQ-API-001`, `REQ-API-002`, `REQ-API-003`, `REQ-API-004`, `REQ-API-009`, `REQ-API-010`, `REQ-API-011`
@@ -44,7 +44,7 @@
 ### Obs / QA (7)
 `REQ-OBS-002`, `REQ-QA-001`, `REQ-QA-002`, `REQ-QA-003`, `REQ-QA-004`, `REQ-QA-005`, `REQ-QA-009`
 
-**Bu aşamada sahiplenilen REQ sayısı:** 61
+**Bu aşamada sahiplenilen REQ sayısı:** 62
 
 ## 3. Bilinçli olarak dışı
 
